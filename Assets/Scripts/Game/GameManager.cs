@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace LastLantern
 {
@@ -8,22 +9,26 @@ namespace LastLantern
 
         static readonly Color FogColor = new Color(0.03f, 0.04f, 0.09f);
 
+        public Arena arena;
+
         void Awake()
         {
             Instance = this;
 
-            var sun = new GameObject("Light").AddComponent<Light>();
+            RenderSettings.skybox = null;
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.3f, 0.32f, 0.4f);
+
+            var sun = new GameObject("Moonlight").AddComponent<Light>();
             sun.type = LightType.Directional;
+            sun.color = new Color(0.55f, 0.65f, 1f);
             sun.intensity = 1f;
+            sun.shadows = LightShadows.Soft;
             sun.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
 
-            var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
-            ground.name = "Ground";
-            ground.transform.localScale = new Vector3(5f, 1f, 5f);
-            var shader = Shader.Find("Universal Render Pipeline/Lit");
-            ground.GetComponent<Renderer>().sharedMaterial = new Material(shader) { color = new Color(0.15f, 0.22f, 0.14f) };
-
-            PlayerController.Create(Vector3.zero);
+            arena = new Arena();
+            arena.Build();
+            PlayerController.Create(new Vector3(0f, 0f, -3.5f));
             CameraRig.Create(FogColor);
         }
 
