@@ -12,10 +12,14 @@ namespace LastLantern.EditorTools
 
         static LastLanternSetup()
         {
-            EditorApplication.delayCall += () =>
-            {
-                if (!EditorApplication.isPlayingOrWillChangePlaymode && !File.Exists(ScenePath)) CreateScene();
-            };
+            EditorApplication.delayCall += AutoSetup;
+        }
+
+        static void AutoSetup()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            FixCharacterAnimations();
+            if (!File.Exists(ScenePath)) CreateScene();
         }
 
         [MenuItem("Last Lantern/Rebuild Game Scene")]
@@ -26,7 +30,42 @@ namespace LastLantern.EditorTools
             new GameObject("Game").AddComponent<GameManager>();
             EditorSceneManager.SaveScene(scene, ScenePath);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
-            Debug.Log("[Last Lantern] Scene ready: " + ScenePath);
+            Debug.Log("[Last Lantern] Scene ready: " + ScenePath + " - press Play!");
+        }
+
+        [MenuItem("Last Lantern/Fix Character Animations")]
+        public static void FixCharacterAnimations()
+        {
+            foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Resources/Graveyard" }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                if (!Path.GetFileName(path).StartsWith("character-")) continue;
+                if (AssetImporter.GetAtPath(path) is ModelImporter mi && mi.animationType != ModelImporterAnimationType.Legacy)
+                {
+                    mi.animationType = ModelImporterAnimationType.Legacy;
+                    mi.importAnimation = true;
+                    mi.SaveAndReimport();
+                }
+            }
+        }
+    }
+
+    public class GraveyardModelPostprocessor : AssetPostprocessor
+    {
+        void OnPreprocessModel()
+        {
+            if (!assetPath.Replace('\\', '/').Contains("Resources/Graveyard/")) return;
+            var mi = (ModelImporter)assetImporter;
+            if (Path.GetFileName(assetPath).StartsWith("character-"))
+            {
+                mi.animationType = ModelImporterAnimationType.Legacy;
+                mi.importAnimation = true;
+            }
+            else
+            {
+                mi.importAnimation = false;
+                mi.animationType = ModelImporterAnimationType.None;
+            }
         }
     }
 }
