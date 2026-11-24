@@ -207,6 +207,7 @@ namespace LastLantern
                 }
 
                 var basket = ModelLibrary.Spawn("fire-basket", dir * (Radius + 2.5f) + Vector3.Cross(Vector3.up, dir) * 3f, 0f, 1.1f, root);
+                FX.Flame(basket.transform, Vector3.up * 1.05f, 1.2f, new Color(1f, 0.6f, 0.25f));
             }
         }
 
