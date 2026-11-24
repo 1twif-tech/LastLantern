@@ -21,5 +21,10 @@ namespace LastLantern
                 return Vector2.ClampMagnitude(v, 1f);
             }
         }
+
+        public static Vector2 PointerScreen =>
+            Mouse.current != null ? Mouse.current.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+
+        public static bool FireHeld => Mouse.current != null && Mouse.current.leftButton.isPressed;
     }
 }

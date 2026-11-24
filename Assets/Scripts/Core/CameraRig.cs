@@ -40,8 +40,16 @@ namespace LastLantern
         void LateUpdate()
         {
             var player = PlayerController.Instance;
-            var target = player ? player.transform.position : Vector3.zero;
-            focus = Vector3.SmoothDamp(focus, target, ref velocity, 0.15f);
+            var target = Vector3.zero;
+            if (player)
+            {
+                target = player.transform.position;
+                // look a bit ahead towards the cursor
+                var lead = player.AimPoint - target;
+                lead.y = 0f;
+                target += Vector3.ClampMagnitude(lead * 0.15f, 2.5f);
+            }
+            focus = Vector3.SmoothDamp(focus, target, ref velocity, 0.15f, Mathf.Infinity, Time.unscaledDeltaTime);
             transform.position = focus + Offset;
             transform.rotation = Quaternion.LookRotation(-Offset + Vector3.up * 1f);
         }
