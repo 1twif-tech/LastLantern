@@ -7,6 +7,8 @@ namespace LastLantern
 
     public static class ModelLibrary
     {
+        public const float CharacterYawOffset = 0f;
+
         static readonly Dictionary<string, GameObject> cache = new Dictionary<string, GameObject>();
         static Material sharedMaterial;
 
@@ -109,6 +111,56 @@ namespace LastLantern
                 else b.Encapsulate(r.bounds);
             }
             return b;
+        }
+    }
+
+    public class CharacterAnimator
+    {
+        readonly Animation anim;
+        readonly Dictionary<string, string> clips = new Dictionary<string, string>();
+        string current;
+        float lockedUntil;
+
+        public bool HasAnimation => anim != null && clips.Count > 0;
+
+        public CharacterAnimator(GameObject model)
+        {
+            anim = model.GetComponentInChildren<Animation>();
+            if (!anim) return;
+            anim.playAutomatically = false;
+            anim.cullingType = AnimationCullingType.AlwaysAnimate;
+            foreach (AnimationState st in anim)
+            {
+                string key = st.name;
+                int i = key.LastIndexOf('|');
+                if (i >= 0) key = key.Substring(i + 1);
+                key = key.ToLowerInvariant();
+                clips[key] = st.name;
+                bool loop = key == "idle" || key == "walk" || key == "sprint" || key.StartsWith("holding");
+                st.wrapMode = loop ? WrapMode.Loop : WrapMode.ClampForever;
+            }
+        }
+
+        public void Loop(string key, float speed = 1f)
+        {
+            if (!HasAnimation || Time.time < lockedUntil) return;
+            if (!clips.TryGetValue(key, out var clip)) return;
+            anim[clip].speed = speed;
+            if (current == key) return;
+            anim.CrossFade(clip, 0.15f);
+            current = key;
+        }
+
+        public void OneShot(string key, float speed = 1f, bool lockForever = false)
+        {
+            if (!HasAnimation) return;
+            if (!clips.TryGetValue(key, out var clip)) return;
+            var st = anim[clip];
+            st.speed = speed;
+            anim.Rewind(clip);
+            anim.CrossFade(clip, 0.08f);
+            current = key;
+            lockedUntil = lockForever ? float.MaxValue : Time.time + st.length / Mathf.Max(0.01f, speed) * 0.9f;
         }
     }
 }
