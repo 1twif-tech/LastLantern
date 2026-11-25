@@ -114,6 +114,47 @@ namespace LastLantern
         }
     }
 
+    public class ModelTint
+    {
+        static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+        static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+
+        readonly Renderer[] renderers;
+        readonly MaterialPropertyBlock block = new MaterialPropertyBlock();
+        Color baseColor = Color.white;
+        Color emission = Color.black;
+        bool visible = true;
+
+        public ModelTint(GameObject go)
+        {
+            renderers = go.GetComponentsInChildren<Renderer>(true);
+        }
+
+        public void SetBaseColor(Color c) { baseColor = c; Apply(); }
+
+        public void SetFlash(Color c, float amount)
+        {
+            var e = c * amount;
+            if (e == emission) return;
+            emission = e;
+            Apply();
+        }
+
+        public void SetVisible(bool v)
+        {
+            if (v == visible) return;
+            visible = v;
+            foreach (var r in renderers) if (r) r.enabled = v;
+        }
+
+        void Apply()
+        {
+            block.SetColor(BaseColorId, baseColor);
+            block.SetColor(EmissionId, emission);
+            foreach (var r in renderers) if (r) r.SetPropertyBlock(block);
+        }
+    }
+
     public class CharacterAnimator
     {
         readonly Animation anim;
