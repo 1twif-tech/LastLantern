@@ -26,5 +26,15 @@ namespace LastLantern
             Mouse.current != null ? Mouse.current.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
         public static bool FireHeld => Mouse.current != null && Mouse.current.leftButton.isPressed;
+
+        public static bool DashPressed =>
+            Pressed(Key.Space) || Pressed(Key.LeftShift) ||
+            (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
+
+        static bool Pressed(Key key)
+        {
+            var k = Keyboard.current;
+            return k != null && k[key].wasPressedThisFrame;
+        }
     }
 }

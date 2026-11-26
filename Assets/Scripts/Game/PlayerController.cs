@@ -12,10 +12,13 @@ namespace LastLantern
         const float MaxHP = 100f;
         const float FireRate = 3.5f;
         const float Damage = 10f;
+        const float DashCooldown = 1.4f;
 
         public float hp;
+        public float maxHP = MaxHP;
         public bool Dead { get; private set; }
         public Vector3 AimPoint { get; private set; }
+        public float DashReady01 => 1f - Mathf.Clamp01(dashCooldownTimer / DashCooldown);
 
         Rigidbody rb;
         Transform visual;
@@ -24,8 +27,9 @@ namespace LastLantern
         Light personalLight;
         Vector3 aimDir = Vector3.forward;
         Vector3 moveInput;
+        Vector3 dashDir;
         Vector3 knock;
-        float fireTimer, invulnTimer, lastFireTime = -10f, flash;
+        float fireTimer, dashTimer, dashCooldownTimer, invulnTimer, lastFireTime = -10f, flash;
 
         public static PlayerController Create(Vector3 position)
         {
@@ -48,7 +52,7 @@ namespace LastLantern
 
         void Build()
         {
-            hp = MaxHP;
+            hp = maxHP;
             visual = ModelLibrary.Spawn("character-keeper", transform.position, 0f, 1.6f, transform).transform;
             visual.localPosition = Vector3.zero;
             var model = visual.Find("Model");
@@ -87,12 +91,23 @@ namespace LastLantern
             flash = Mathf.Max(0f, flash - dt * 6f);
             tint.SetFlash(new Color(1f, 0.25f, 0.2f), flash);
             invulnTimer -= dt;
-            if (invulnTimer > 0f) tint.SetVisible(Mathf.Repeat(Time.time * 14f, 1f) > 0.3f);
+            if (invulnTimer > 0f && dashTimer <= 0f) tint.SetVisible(Mathf.Repeat(Time.time * 14f, 1f) > 0.3f);
             else tint.SetVisible(true);
 
             UpdateAim();
             var m = GameInput.Move;
             moveInput = new Vector3(m.x, 0f, m.y);
+
+            dashCooldownTimer -= dt;
+            dashTimer -= dt;
+            if (GameInput.DashPressed && dashCooldownTimer <= 0f)
+            {
+                dashDir = moveInput.sqrMagnitude > 0.01f ? moveInput.normalized : aimDir;
+                dashTimer = 0.18f;
+                dashCooldownTimer = DashCooldown;
+                FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 8);
+            }
+            if (dashTimer > 0f) FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 1);
 
             fireTimer -= dt;
             if (GameInput.FireHeld && fireTimer <= 0f)
@@ -106,7 +121,8 @@ namespace LastLantern
             if (face.sqrMagnitude > 0.001f)
                 visual.rotation = Quaternion.Slerp(visual.rotation, Quaternion.LookRotation(face), 1f - Mathf.Exp(-18f * dt));
 
-            if (moveInput.sqrMagnitude > 0.01f) anim.Loop("walk", MoveSpeed / 4f);
+            if (dashTimer > 0f) anim.Loop("sprint", 1.6f);
+            else if (moveInput.sqrMagnitude > 0.01f) anim.Loop("walk", MoveSpeed / 4f);
             else if (firing) anim.Loop("holding-right-shoot");
             else anim.Loop("idle");
         }
@@ -144,8 +160,11 @@ namespace LastLantern
                 return;
             }
 
-            rb.linearVelocity = moveInput * MoveSpeed + knock;
+            var v = moveInput * MoveSpeed;
+            if (dashTimer > 0f) v = dashDir * 22f;
+            v += knock;
             knock = Vector3.MoveTowards(knock, Vector3.zero, 40f * Time.fixedDeltaTime);
+            rb.linearVelocity = v;
 
             var p = rb.position;
             var flat = new Vector3(p.x, 0f, p.z);
@@ -159,7 +178,7 @@ namespace LastLantern
 
         public void TakeDamage(float amount, Vector3 from)
         {
-            if (Dead || invulnTimer > 0f) return;
+            if (Dead || invulnTimer > 0f || dashTimer > 0f) return;
             hp -= amount;
             invulnTimer = 0.6f;
             flash = 1f;
@@ -175,6 +194,12 @@ namespace LastLantern
                 rb.linearVelocity = Vector3.zero;
                 GameManager.Instance.OnPlayerDied();
             }
+        }
+
+        public void Heal(float amount)
+        {
+            if (Dead) return;
+            hp = Mathf.Min(maxHP, hp + amount);
         }
     }
 }
