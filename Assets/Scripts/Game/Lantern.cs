@@ -10,11 +10,20 @@ namespace LastLantern
         public const float BodyRadius = 0.9f;
         static readonly Color LightColor = new Color(1f, 0.72f, 0.38f);
 
+        public float maxHP = 150f;
+        public float hp;
         public float baseRadius = 9.5f;
-        public float CurrentRadius { get; private set; }
 
+        public float CurrentRadius { get; private set; }
+        public bool UnderAttack => Time.time - lastHitTime < 1.5f;
+        public bool Destroyed => hp <= 0f;
+        public float TargetRadius => baseRadius * Mathf.Lerp(0.4f, 1f, hp / maxHP);
+
+        float lastHitTime = -10f;
+        float flash;
         Light glow;
         LineRenderer ring;
+        ModelTint tint;
 
         public static Lantern Create()
         {
@@ -27,7 +36,8 @@ namespace LastLantern
         void Awake()
         {
             Instance = this;
-            CurrentRadius = baseRadius;
+            hp = maxHP;
+            CurrentRadius = TargetRadius;
         }
 
         void OnDestroy()
@@ -40,6 +50,7 @@ namespace LastLantern
             ModelLibrary.Spawn("altar-stone", Vector3.zero, 0f, 0.9f, out var baseSize, transform);
             float top = baseSize.y;
             ModelLibrary.Spawn("lantern-candle", new Vector3(0f, top, 0f), 0f, 1.4f, transform);
+            tint = new ModelTint(gameObject);
 
             var col = gameObject.AddComponent<CapsuleCollider>();
             col.radius = BodyRadius;
@@ -76,9 +87,16 @@ namespace LastLantern
 
         void Update()
         {
+            float dt = Time.deltaTime;
+            CurrentRadius = Mathf.Lerp(CurrentRadius, Destroyed ? 0f : TargetRadius, 1f - Mathf.Exp(-4f * dt));
+
+            flash = Mathf.Max(0f, flash - dt * 5f);
+            tint.SetFlash(new Color(1f, 0.3f, 0.2f), flash * 0.8f);
+
             float flicker = Mathf.PerlinNoise(Time.time * 3.1f, 0.37f) * 0.35f + Mathf.PerlinNoise(Time.time * 11f, 1.7f) * 0.15f;
-            glow.intensity = 6f + flicker * 3f;
+            glow.intensity = Destroyed ? 0f : (6f + flicker * 3f) * Mathf.Lerp(0.6f, 1f, hp / maxHP);
             glow.range = CurrentRadius * 1.45f + 1f;
+
             UpdateRing();
         }
 
@@ -93,8 +111,9 @@ namespace LastLantern
                 float wobble = Mathf.Sin(a * 7f + Time.time * 1.3f) * 0.06f;
                 ring.SetPosition(i, c + new Vector3(Mathf.Cos(a) * (r + wobble), 0.06f, Mathf.Sin(a) * (r + wobble)));
             }
-            var col = LightColor;
-            col.a = 0.35f + Mathf.Sin(Time.time * 2f) * 0.1f;
+            float pulse = 0.35f + Mathf.Sin(Time.time * 2f) * 0.1f + (UnderAttack ? 0.3f : 0f);
+            var col = UnderAttack ? Color.Lerp(LightColor, new Color(1f, 0.25f, 0.15f), 0.6f) : LightColor;
+            col.a = pulse;
             col *= 1.2f;
             ring.startColor = col;
             ring.endColor = col;
@@ -105,6 +124,27 @@ namespace LastLantern
             var d = p - transform.position;
             d.y = 0f;
             return d.sqrMagnitude <= CurrentRadius * CurrentRadius;
+        }
+
+        public void TakeDamage(float amount)
+        {
+            if (Destroyed) return;
+            hp -= amount;
+            lastHitTime = Time.time;
+            flash = 1f;
+            FX.Hit(transform.position + Vector3.up * 1.5f, new Color(1f, 0.6f, 0.3f));
+            if (hp <= 0f)
+            {
+                hp = 0f;
+                FX.Embers(transform.position + Vector3.up * 1.5f, 60);
+                if (GameManager.Instance) GameManager.Instance.OnLanternDestroyed();
+            }
+        }
+
+        public void Heal(float amount)
+        {
+            if (Destroyed) return;
+            hp = Mathf.Min(maxHP, hp + amount);
         }
     }
 }

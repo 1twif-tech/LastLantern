@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LastLantern
 {
-    public enum EnemyKind { Zombie, Skeleton }
+    public enum EnemyKind { Zombie, Skeleton, Ghost }
 
     public class EnemyDef
     {
@@ -12,6 +12,7 @@ namespace LastLantern
         public string model;
         public float height, hp, speed, damage, attackCooldown, radius, mass;
         public int xp;
+        public bool targetsPlayer, ghost;
         public Color tint = Color.white;
         public Color soulColor = new Color(0.5f, 1f, 0.8f);
 
@@ -23,8 +24,15 @@ namespace LastLantern
                     return new EnemyDef
                     {
                         kind = kind, displayName = "Скелет", model = "character-skeleton", height = 1.5f, hp = 16f, speed = 4.3f,
-                        damage = 7f, attackCooldown = 0.9f, radius = 0.35f, mass = 1f, xp = 2,
+                        damage = 7f, attackCooldown = 0.9f, radius = 0.35f, mass = 1f, xp = 2, targetsPlayer = true,
                         soulColor = new Color(0.9f, 0.9f, 1f)
+                    };
+                case EnemyKind.Ghost:
+                    return new EnemyDef
+                    {
+                        kind = kind, displayName = "Призрак", model = "character-ghost", height = 1.5f, hp = 22f, speed = 2.6f,
+                        damage = 12f, attackCooldown = 1.3f, radius = 0.4f, mass = 1f, xp = 3, ghost = true,
+                        tint = new Color(0.75f, 0.9f, 1f), soulColor = new Color(0.6f, 0.8f, 1f)
                     };
                 default:
                     return new EnemyDef
@@ -46,16 +54,19 @@ namespace LastLantern
         public float hp, maxHp;
 
         public bool Alive => state != State.Dying;
-        public bool CanBeHit => Alive;
+        public bool IsLit { get; private set; }
+        public bool CanBeHit => Alive && (!def.ghost || IsLit);
 
         State state;
         float stateTimer, attackTimer, pendingHit = -1f, flash, speedMultiplier = 1f;
+        bool attackingPlayer;
         Vector3 moveDir, knock;
         Rigidbody rb;
         CapsuleCollider col;
         Transform visual;
         CharacterAnimator anim;
         ModelTint tint;
+        float seed;
 
         public static Enemy Spawn(EnemyDef def, Vector3 position)
         {
@@ -71,6 +82,7 @@ namespace LastLantern
             def = d;
             maxHp = hp = d.hp;
             speedMultiplier = Random.Range(0.92f, 1.08f);
+            seed = Random.value * 100f;
 
             visual = ModelLibrary.Spawn(d.model, transform.position, 0f, d.height, transform).transform;
             visual.localPosition = Vector3.zero;
@@ -91,6 +103,13 @@ namespace LastLantern
             col.height = d.height;
             col.center = new Vector3(0f, d.height * 0.5f, 0f);
 
+            // ghosts float through fences and graves
+            if (d.ghost)
+            {
+                rb.isKinematic = true;
+                col.isTrigger = true;
+            }
+
             state = State.Moving;
             All.Add(this);
         }
@@ -105,8 +124,10 @@ namespace LastLantern
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
 
+            IsLit = Lantern.Instance && Lantern.Instance.IsLit(transform.position);
             flash = Mathf.Max(0f, flash - dt * 7f);
             tint.SetFlash(Color.white, flash * 0.9f);
+            if (def.ghost) UpdateGhost();
 
             if (state == State.Dying)
             {
@@ -118,24 +139,49 @@ namespace LastLantern
             Think(dt);
         }
 
+        void UpdateGhost()
+        {
+            if (state == State.Dying) return;
+            float bob = Mathf.Sin(Time.time * 2.5f + seed) * 0.15f + 0.35f;
+            visual.localPosition = new Vector3(0f, bob, 0f);
+            if (CanBeHit)
+            {
+                tint.SetVisible(true);
+                tint.SetBaseColor(def.tint);
+            }
+            else
+            {
+                // in darkness ghosts are just a faint flicker
+                tint.SetVisible(Mathf.PerlinNoise(Time.time * 4f, seed) > 0.72f);
+                tint.SetBaseColor(new Color(0.4f, 0.5f, 0.9f));
+                if (Random.value < 0.08f) FX.Magic(transform.position + Vector3.up * 0.9f, new Color(0.4f, 0.55f, 1f, 0.5f), 1);
+            }
+        }
+
+        Vector3 TargetPosition(out float reach, out bool isPlayer)
+        {
+            var player = PlayerController.Instance;
+            var lantern = Lantern.Instance;
+            isPlayer = def.targetsPlayer && player && !player.Dead;
+            if (isPlayer)
+            {
+                reach = def.radius + 0.45f + 0.35f;
+                return player.transform.position;
+            }
+            reach = Lantern.BodyRadius + def.radius + 0.3f;
+            return lantern ? lantern.transform.position : Vector3.zero;
+        }
+
         void Think(float dt)
         {
             attackTimer -= dt;
-            var player = PlayerController.Instance;
-            if (!player || player.Dead)
-            {
-                anim.Loop("idle");
-                moveDir = Vector3.zero;
-                return;
-            }
-            var target = player.transform.position;
-            float reach = def.radius + 0.45f + 0.35f;
+            var target = TargetPosition(out float reach, out bool isPlayer);
             var pos = transform.position;
 
             // walkers outside the fence head for the nearest gate first
             var waypoint = target;
             var flatPos = new Vector3(pos.x, 0f, pos.z);
-            if (flatPos.magnitude > Arena.Radius + 0.3f && GameManager.Instance && GameManager.Instance.arena != null)
+            if (!def.ghost && flatPos.magnitude > Arena.Radius + 0.3f && GameManager.Instance && GameManager.Instance.arena != null)
                 waypoint = GameManager.Instance.arena.NearestGateInside(flatPos);
 
             var to = target - pos;
@@ -145,7 +191,7 @@ namespace LastLantern
             if (pendingHit >= 0f)
             {
                 pendingHit -= dt;
-                if (pendingHit < 0f && dist <= reach * 1.4f) player.TakeDamage(def.damage, transform.position);
+                if (pendingHit < 0f && dist <= reach * 1.4f) ApplyHit(isPlayer);
             }
 
             if (dist <= reach && waypoint == target)
@@ -157,6 +203,7 @@ namespace LastLantern
                 {
                     attackTimer = def.attackCooldown;
                     pendingHit = 0.3f;
+                    attackingPlayer = isPlayer;
                     anim.OneShot("attack-melee-right", 1.2f);
                 }
                 else anim.Loop("idle");
@@ -173,9 +220,17 @@ namespace LastLantern
             }
         }
 
+        void ApplyHit(bool isPlayer)
+        {
+            if (attackingPlayer && isPlayer && PlayerController.Instance)
+                PlayerController.Instance.TakeDamage(def.damage, transform.position);
+            else if (!attackingPlayer && Lantern.Instance)
+                Lantern.Instance.TakeDamage(def.damage);
+        }
+
         Vector3 Steer(Vector3 dir)
         {
-            if (dir.sqrMagnitude < 0.0001f) return dir;
+            if (def.ghost || dir.sqrMagnitude < 0.0001f) return dir;
             var origin = transform.position + Vector3.up * 0.5f;
             if (Physics.SphereCast(origin, def.radius * 0.8f, dir, out var hit, 1.4f, ~0, QueryTriggerInteraction.Ignore))
             {
@@ -204,7 +259,8 @@ namespace LastLantern
             if (rb == null || state == State.Dying) return;
             var v = (state == State.Moving ? moveDir * def.speed * speedMultiplier : Vector3.zero) + knock;
             knock = Vector3.MoveTowards(knock, Vector3.zero, 30f * Time.fixedDeltaTime);
-            rb.linearVelocity = v;
+            if (rb.isKinematic) rb.MovePosition(rb.position + v * Time.fixedDeltaTime);
+            else rb.linearVelocity = v;
         }
 
         public void TakeDamage(float amount, Vector3 knockback)
@@ -224,6 +280,7 @@ namespace LastLantern
             All.Remove(this);
             col.enabled = false;
             rb.isKinematic = true;
+            tint.SetVisible(true);
             anim.OneShot("die", 1f, true);
             FX.Death(transform.position, def.soulColor);
             if (GameManager.Instance) GameManager.Instance.OnEnemyKilled(this);
