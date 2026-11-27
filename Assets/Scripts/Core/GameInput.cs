@@ -31,6 +31,12 @@ namespace LastLantern
             Pressed(Key.Space) || Pressed(Key.LeftShift) ||
             (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
 
+        public static bool RestartPressed => Pressed(Key.R);
+
+        public static bool ConfirmPressed =>
+            Pressed(Key.Space) || Pressed(Key.Enter) ||
+            (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+
         static bool Pressed(Key key)
         {
             var k = Keyboard.current;

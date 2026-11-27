@@ -1,23 +1,32 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace LastLantern
 {
+    public enum GameState { Title, WaveBreak, WaveActive, GameOver }
+
     public class GameManager : MonoBehaviour
     {
         public static GameManager Instance { get; private set; }
 
+        const string BestWaveKey = "LastLantern_BestWave";
         static readonly Color FogColor = new Color(0.03f, 0.04f, 0.09f);
 
-        public Arena arena;
-        public int kills;
-        public bool gameOver;
-        public string gameOverTitle, gameOverReason;
-        public bool IsPlaying => !gameOver;
+        public GameState State { get; private set; } = GameState.Title;
+        public bool IsPlaying => State == GameState.WaveBreak || State == GameState.WaveActive;
 
-        float spawnTimer = 3f;
-        float elapsed;
-        bool ghostHintShown;
+        public Arena arena;
+
+        public int wave, kills, bestWave;
+        public float breakTimer;
+        public string gameOverTitle, gameOverReason;
+        public int EnemiesRemaining => Enemy.All.Count + spawnQueue.Count;
+
+        readonly Queue<EnemyKind> spawnQueue = new Queue<EnemyKind>();
+        float spawnTimer;
+        bool ghostHintShown, bruteHintShown;
 
         void Awake()
         {
@@ -33,6 +42,8 @@ namespace LastLantern
             PlayerController.Create(new Vector3(0f, 0f, -3.5f));
             CameraRig.Create(FogColor);
             gameObject.AddComponent<GameUI>();
+
+            bestWave = PlayerPrefs.GetInt(BestWaveKey, 0);
         }
 
         void OnDestroy()
@@ -61,37 +72,150 @@ namespace LastLantern
 
         void Update()
         {
-            if (gameOver) return;
-            float dt = Time.deltaTime;
-            elapsed += dt;
-
-            // TODO: proper waves
-            spawnTimer -= dt;
-            if (spawnTimer <= 0f && Enemy.All.Count < 25)
+            switch (State)
             {
-                spawnTimer = Mathf.Max(0.5f, 2.2f - elapsed * 0.01f) * Random.Range(0.6f, 1.4f);
-                float r = Random.value;
-                if (elapsed > 45f && r < 0.2f) SpawnGhost();
-                else SpawnAtGate(r < 0.5f ? EnemyKind.Skeleton : EnemyKind.Zombie);
+                case GameState.Title:
+                    if (GameInput.ConfirmPressed) StartGame();
+                    break;
+
+                case GameState.WaveBreak:
+                case GameState.WaveActive:
+                    UpdatePlaying();
+                    break;
+
+                case GameState.GameOver:
+                    if (GameInput.RestartPressed) Restart();
+                    break;
             }
         }
 
-        void SpawnAtGate(EnemyKind kind)
+        void UpdatePlaying()
         {
-            var gate = arena.gateSpawns[Random.Range(0, 4)];
-            var side = Vector3.Cross(Vector3.up, gate.normalized);
-            var pos = gate + side * Random.Range(-1.5f, 1.5f) + gate.normalized * Random.Range(0f, 2f);
-            Enemy.Spawn(EnemyDef.Get(kind), pos);
+            float dt = Time.deltaTime;
+            if (State == GameState.WaveBreak)
+            {
+                breakTimer -= dt;
+                if (breakTimer <= 0f) StartWave();
+                return;
+            }
+
+            spawnTimer -= dt;
+            if (spawnTimer <= 0f && spawnQueue.Count > 0)
+            {
+                int burst = Mathf.Min(spawnQueue.Count, 1 + wave / 4);
+                for (int i = 0; i < burst; i++) SpawnFromQueue(spawnQueue.Dequeue());
+                spawnTimer = Mathf.Max(0.2f, 1.2f - wave * 0.1f) * Random.Range(0.6f, 1.4f);
+            }
+
+            if (spawnQueue.Count == 0 && Enemy.All.Count == 0) EndWave();
         }
 
-        void SpawnGhost()
+        void StartGame()
         {
-            Enemy.Spawn(EnemyDef.Get(EnemyKind.Ghost), Arena.Dir(Random.Range(0f, 360f)) * (Arena.Radius + 3f));
-            if (!ghostHintShown)
+            wave = 0;
+            State = GameState.WaveBreak;
+            breakTimer = 3f;
+            GameUI.ShowBanner("Защитите фонарь!", 2.5f, new Color(1f, 0.85f, 0.5f));
+        }
+
+        void StartWave()
+        {
+            wave++;
+            State = GameState.WaveActive;
+            BuildWave(wave);
+            spawnTimer = 0.5f;
+            GameUI.ShowBanner("ВОЛНА " + wave, 2.5f, new Color(1f, 0.85f, 0.5f));
+        }
+
+        void BuildWave(int w)
+        {
+            spawnQueue.Clear();
+            int budget = 6 + w * 5 + w * w / 3;
+
+            var list = new List<EnemyKind>();
+            while (budget > 0)
+            {
+                var kind = PickKind(w);
+                int cost = EnemyDef.Get(kind).cost;
+                if (cost > budget) kind = EnemyKind.Zombie;
+                list.Add(kind);
+                budget -= Mathf.Max(1, EnemyDef.Get(kind).cost);
+            }
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (list[i], list[j]) = (list[j], list[i]);
+            }
+            foreach (var k in list) spawnQueue.Enqueue(k);
+        }
+
+        static EnemyKind PickKind(int w)
+        {
+            float zombie = 3f, skeleton = w >= 2 ? 3f : 0f, ghost = w >= 3 ? 2f : 0f, brute = w >= 4 ? 0.8f + w * 0.05f : 0f;
+            float r = Random.value * (zombie + skeleton + ghost + brute);
+            if ((r -= zombie) < 0f) return EnemyKind.Zombie;
+            if ((r -= skeleton) < 0f) return EnemyKind.Skeleton;
+            if ((r -= ghost) < 0f) return EnemyKind.Ghost;
+            return EnemyKind.Brute;
+        }
+
+        void SpawnFromQueue(EnemyKind kind)
+        {
+            var def = EnemyDef.Get(kind);
+            bool rise = kind == EnemyKind.Zombie && wave >= 3 && Random.value < 0.3f && arena.graveSpots.Count > 0;
+            Vector3 pos;
+            if (rise)
+            {
+                pos = arena.graveSpots[Random.Range(0, arena.graveSpots.Count)];
+                var player = PlayerController.Instance;
+                if (player && (pos - player.transform.position).sqrMagnitude < 36f)
+                    pos = arena.graveSpots[Random.Range(0, arena.graveSpots.Count)];
+            }
+            else if (def.ghost)
+            {
+                pos = Arena.Dir(Random.Range(0f, 360f)) * (Arena.Radius + 3f);
+            }
+            else
+            {
+                var gate = arena.gateSpawns[Random.Range(0, 4)];
+                var side = Vector3.Cross(Vector3.up, gate.normalized);
+                pos = gate + side * Random.Range(-1.5f, 1.5f) + gate.normalized * Random.Range(0f, 2f);
+            }
+            SpawnEnemy(kind, pos, rise);
+        }
+
+        public Enemy SpawnEnemy(EnemyKind kind, Vector3 pos, bool rise)
+        {
+            var def = EnemyDef.Get(kind);
+            float hpMul = 1f + 0.14f * (wave - 1);
+            float speedMul = Mathf.Min(1.3f, 1f + 0.015f * (wave - 1));
+            var e = Enemy.Spawn(def, pos, rise, hpMul, speedMul);
+
+            if (def.ghost && !ghostHintShown)
             {
                 ghostHintShown = true;
                 GameUI.ShowBanner("Призраков можно ранить только в свете фонаря!", 4f, new Color(0.6f, 0.8f, 1f));
             }
+            if (kind == EnemyKind.Brute && !bruteHintShown)
+            {
+                bruteHintShown = true;
+                GameUI.ShowBanner("К фонарю идёт могильный громила!", 3f, new Color(1f, 0.55f, 0.45f));
+            }
+            return e;
+        }
+
+        void EndWave()
+        {
+            State = GameState.WaveBreak;
+            breakTimer = 6f;
+            if (Lantern.Instance) Lantern.Instance.Heal(Lantern.Instance.maxHP * 0.15f);
+            if (wave > bestWave)
+            {
+                bestWave = wave;
+                PlayerPrefs.SetInt(BestWaveKey, bestWave);
+                PlayerPrefs.Save();
+            }
+            GameUI.ShowBanner("ВОЛНА " + wave + " ОТБИТА", 2.5f, new Color(0.6f, 1f, 0.7f));
         }
 
         public void DealDamage(Enemy e, float amount, Vector3 knockback, bool canCrit)
@@ -121,11 +245,27 @@ namespace LastLantern
 
         void GameOver(string title, string reason)
         {
-            if (gameOver) return;
-            gameOver = true;
+            if (State == GameState.GameOver) return;
+            State = GameState.GameOver;
             gameOverTitle = title;
             gameOverReason = reason;
+            int survived = Mathf.Max(0, wave - 1);
+            if (survived > bestWave)
+            {
+                bestWave = survived;
+                PlayerPrefs.SetInt(BestWaveKey, bestWave);
+                PlayerPrefs.Save();
+            }
             Time.timeScale = 0.4f;
+        }
+
+        // rebuilds everything in place, so the scene doesn't have to be in Build Settings
+        public void Restart()
+        {
+            Time.timeScale = 1f;
+            foreach (var go in SceneManager.GetActiveScene().GetRootGameObjects())
+                Destroy(go);
+            new GameObject("Game").AddComponent<GameManager>();
         }
     }
 }

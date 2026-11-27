@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LastLantern
 {
-    public enum EnemyKind { Zombie, Skeleton, Ghost }
+    public enum EnemyKind { Zombie, Skeleton, Ghost, Brute }
 
     public class EnemyDef
     {
@@ -11,8 +11,8 @@ namespace LastLantern
         public string displayName;
         public string model;
         public float height, hp, speed, damage, attackCooldown, radius, mass;
-        public int xp;
-        public bool targetsPlayer, ghost;
+        public int xp, cost;
+        public bool targetsPlayer, ghost, elite;
         public Color tint = Color.white;
         public Color soulColor = new Color(0.5f, 1f, 0.8f);
 
@@ -24,21 +24,28 @@ namespace LastLantern
                     return new EnemyDef
                     {
                         kind = kind, displayName = "Скелет", model = "character-skeleton", height = 1.5f, hp = 16f, speed = 4.3f,
-                        damage = 7f, attackCooldown = 0.9f, radius = 0.35f, mass = 1f, xp = 2, targetsPlayer = true,
+                        damage = 7f, attackCooldown = 0.9f, radius = 0.35f, mass = 1f, xp = 2, cost = 1, targetsPlayer = true,
                         soulColor = new Color(0.9f, 0.9f, 1f)
                     };
                 case EnemyKind.Ghost:
                     return new EnemyDef
                     {
                         kind = kind, displayName = "Призрак", model = "character-ghost", height = 1.5f, hp = 22f, speed = 2.6f,
-                        damage = 12f, attackCooldown = 1.3f, radius = 0.4f, mass = 1f, xp = 3, ghost = true,
+                        damage = 12f, attackCooldown = 1.3f, radius = 0.4f, mass = 1f, xp = 3, cost = 2, ghost = true,
                         tint = new Color(0.75f, 0.9f, 1f), soulColor = new Color(0.6f, 0.8f, 1f)
+                    };
+                case EnemyKind.Brute:
+                    return new EnemyDef
+                    {
+                        kind = kind, displayName = "Могильный громила", model = "character-zombie", height = 2.5f, hp = 170f, speed = 1.9f,
+                        damage = 28f, attackCooldown = 1.6f, radius = 0.65f, mass = 8f, xp = 12, cost = 6, elite = true,
+                        tint = new Color(1f, 0.62f, 0.55f), soulColor = new Color(1f, 0.5f, 0.4f)
                     };
                 default:
                     return new EnemyDef
                     {
                         kind = EnemyKind.Zombie, displayName = "Зомби", model = "character-zombie", height = 1.6f, hp = 30f, speed = 2.2f,
-                        damage = 9f, attackCooldown = 1.2f, radius = 0.38f, mass = 2f, xp = 2
+                        damage = 9f, attackCooldown = 1.2f, radius = 0.38f, mass = 2f, xp = 2, cost = 1
                     };
             }
         }
@@ -48,14 +55,16 @@ namespace LastLantern
     {
         public static readonly List<Enemy> All = new List<Enemy>();
 
-        enum State { Moving, Attacking, Dying }
+        enum State { Rising, Moving, Attacking, Dying }
+
+        const float RiseTime = 1f;
 
         public EnemyDef def;
         public float hp, maxHp;
 
         public bool Alive => state != State.Dying;
         public bool IsLit { get; private set; }
-        public bool CanBeHit => Alive && (!def.ghost || IsLit);
+        public bool CanBeHit => Alive && state != State.Rising && (!def.ghost || IsLit);
 
         State state;
         float stateTimer, attackTimer, pendingHit = -1f, flash, speedMultiplier = 1f;
@@ -68,20 +77,20 @@ namespace LastLantern
         ModelTint tint;
         float seed;
 
-        public static Enemy Spawn(EnemyDef def, Vector3 position)
+        public static Enemy Spawn(EnemyDef def, Vector3 position, bool rise, float hpMultiplier, float speedMultiplier)
         {
             var go = new GameObject(def.displayName);
             go.transform.position = new Vector3(position.x, 0f, position.z);
             var e = go.AddComponent<Enemy>();
-            e.Init(def);
+            e.Init(def, rise, hpMultiplier, speedMultiplier);
             return e;
         }
 
-        void Init(EnemyDef d)
+        void Init(EnemyDef d, bool rise, float hpMultiplier, float speedMul)
         {
             def = d;
-            maxHp = hp = d.hp;
-            speedMultiplier = Random.Range(0.92f, 1.08f);
+            maxHp = hp = d.hp * hpMultiplier;
+            speedMultiplier = speedMul * Random.Range(0.92f, 1.08f);
             seed = Random.value * 100f;
 
             visual = ModelLibrary.Spawn(d.model, transform.position, 0f, d.height, transform).transform;
@@ -103,14 +112,25 @@ namespace LastLantern
             col.height = d.height;
             col.center = new Vector3(0f, d.height * 0.5f, 0f);
 
-            // ghosts float through fences and graves
             if (d.ghost)
             {
                 rb.isKinematic = true;
                 col.isTrigger = true;
             }
 
-            state = State.Moving;
+            if (rise)
+            {
+                state = State.Rising;
+                rb.isKinematic = true;
+                visual.localPosition = new Vector3(0f, -d.height, 0f);
+                FX.Dirt(transform.position);
+                anim.Loop("idle");
+            }
+            else
+            {
+                state = State.Moving;
+            }
+
             All.Add(this);
         }
 
@@ -129,22 +149,41 @@ namespace LastLantern
             tint.SetFlash(Color.white, flash * 0.9f);
             if (def.ghost) UpdateGhost();
 
-            if (state == State.Dying)
+            switch (state)
             {
-                stateTimer += dt;
-                if (stateTimer > 1.1f) visual.localPosition += Vector3.down * dt * 1.2f;
-                if (stateTimer > 2.2f) Destroy(gameObject);
-                return;
+                case State.Rising:
+                    stateTimer += dt;
+                    float t = Mathf.Clamp01(stateTimer / RiseTime);
+                    float ease = 1f - (1f - t) * (1f - t);
+                    visual.localPosition = new Vector3(Mathf.Sin(stateTimer * 40f) * 0.04f * (1f - t), Mathf.Lerp(-def.height, 0f, ease), 0f);
+                    if (Random.value < 0.3f) FX.Dirt(transform.position);
+                    if (t >= 1f)
+                    {
+                        visual.localPosition = Vector3.zero;
+                        state = State.Moving;
+                        if (!def.ghost) rb.isKinematic = false;
+                    }
+                    break;
+
+                case State.Dying:
+                    stateTimer += dt;
+                    if (stateTimer > 1.1f) visual.localPosition += Vector3.down * dt * 1.2f;
+                    if (stateTimer > 2.2f) Destroy(gameObject);
+                    break;
+
+                default:
+                    Think(dt);
+                    break;
             }
-            Think(dt);
         }
 
         void UpdateGhost()
         {
             if (state == State.Dying) return;
+            bool visible = CanBeHit || state == State.Rising;
             float bob = Mathf.Sin(Time.time * 2.5f + seed) * 0.15f + 0.35f;
-            visual.localPosition = new Vector3(0f, bob, 0f);
-            if (CanBeHit)
+            if (state != State.Rising) visual.localPosition = new Vector3(0f, bob, 0f);
+            if (visible)
             {
                 tint.SetVisible(true);
                 tint.SetBaseColor(def.tint);
@@ -256,7 +295,7 @@ namespace LastLantern
 
         void FixedUpdate()
         {
-            if (rb == null || state == State.Dying) return;
+            if (rb == null || state == State.Dying || state == State.Rising) return;
             var v = (state == State.Moving ? moveDir * def.speed * speedMultiplier : Vector3.zero) + knock;
             knock = Vector3.MoveTowards(knock, Vector3.zero, 30f * Time.fixedDeltaTime);
             if (rb.isKinematic) rb.MovePosition(rb.position + v * Time.fixedDeltaTime);
@@ -268,7 +307,8 @@ namespace LastLantern
             if (!CanBeHit) return;
             hp -= amount;
             flash = 1f;
-            knock += knockback;
+            float resist = def.elite ? 0.3f : 1f;
+            knock += knockback * resist;
             if (hp <= 0f) Die();
         }
 

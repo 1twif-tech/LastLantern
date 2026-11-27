@@ -85,7 +85,8 @@ namespace LastLantern
 
         void Update()
         {
-            if (Dead) return;
+            var gm = GameManager.Instance;
+            if (Dead || gm == null) return;
             float dt = Time.deltaTime;
 
             flash = Mathf.Max(0f, flash - dt * 6f);
@@ -93,6 +94,13 @@ namespace LastLantern
             invulnTimer -= dt;
             if (invulnTimer > 0f && dashTimer <= 0f) tint.SetVisible(Mathf.Repeat(Time.time * 14f, 1f) > 0.3f);
             else tint.SetVisible(true);
+
+            if (!gm.IsPlaying)
+            {
+                moveInput = Vector3.zero;
+                anim.Loop("idle");
+                return;
+            }
 
             UpdateAim();
             var m = GameInput.Move;
@@ -154,7 +162,7 @@ namespace LastLantern
         void FixedUpdate()
         {
             if (rb == null) return;
-            if (Dead)
+            if (Dead || GameManager.Instance == null || !GameManager.Instance.IsPlaying)
             {
                 rb.linearVelocity = Vector3.zero;
                 return;
@@ -186,6 +194,7 @@ namespace LastLantern
             away.y = 0f;
             knock = away.normalized * 7f;
             FX.Hit(transform.position + Vector3.up, new Color(1f, 0.3f, 0.25f));
+            GameUI.Popup(transform.position + Vector3.up * 2f, "-" + Mathf.RoundToInt(amount), new Color(1f, 0.35f, 0.3f), 1.1f);
             if (hp <= 0f)
             {
                 hp = 0f;
