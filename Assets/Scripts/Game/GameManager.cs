@@ -1,11 +1,11 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
 namespace LastLantern
 {
-    public enum GameState { Title, WaveBreak, WaveActive, GameOver }
+    public enum GameState { Title, WaveBreak, WaveActive, LevelUp, GameOver }
 
     public class GameManager : MonoBehaviour
     {
@@ -17,13 +17,19 @@ namespace LastLantern
         public GameState State { get; private set; } = GameState.Title;
         public bool IsPlaying => State == GameState.WaveBreak || State == GameState.WaveActive;
 
+        public readonly PlayerStats stats = new PlayerStats();
         public Arena arena;
+        public List<Upgrade> upgrades;
+        public Upgrade[] offer = new Upgrade[0];
 
-        public int wave, kills, bestWave;
+        public int wave, kills, level = 1, xp, xpToNext, bestWave;
         public float breakTimer;
         public string gameOverTitle, gameOverReason;
+        public bool CollectAllSouls => State == GameState.WaveBreak;
         public int EnemiesRemaining => Enemy.All.Count + spawnQueue.Count;
 
+        GameState resumeState;
+        int pendingLevelUps;
         readonly Queue<EnemyKind> spawnQueue = new Queue<EnemyKind>();
         float spawnTimer;
         bool ghostHintShown, bruteHintShown;
@@ -33,6 +39,7 @@ namespace LastLantern
             Instance = this;
             Time.timeScale = 1f;
             Enemy.All.Clear();
+            SoulOrb.All.Clear();
 
             SetupWorldLighting();
             FX.Init();
@@ -43,6 +50,8 @@ namespace LastLantern
             CameraRig.Create(FogColor);
             gameObject.AddComponent<GameUI>();
 
+            upgrades = UpgradeCatalog.Create();
+            xpToNext = XPForLevel(level);
             bestWave = PlayerPrefs.GetInt(BestWaveKey, 0);
         }
 
@@ -70,6 +79,8 @@ namespace LastLantern
             moon.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
         }
 
+        static int XPForLevel(int lvl) => 4 + (lvl - 1) * 3;
+
         void Update()
         {
             switch (State)
@@ -81,6 +92,11 @@ namespace LastLantern
                 case GameState.WaveBreak:
                 case GameState.WaveActive:
                     UpdatePlaying();
+                    break;
+
+                case GameState.LevelUp:
+                    int choice = GameInput.ChoicePressed;
+                    if (choice >= 0 && choice < offer.Length) ChooseUpgrade(choice);
                     break;
 
                 case GameState.GameOver:
@@ -221,16 +237,77 @@ namespace LastLantern
         public void DealDamage(Enemy e, float amount, Vector3 knockback, bool canCrit)
         {
             if (!e || !e.CanBeHit) return;
+            bool crit = canCrit && Random.value < stats.critChance;
+            if (crit) amount *= stats.critMultiplier;
             if (e.IsLit) amount *= 1.25f;
             e.TakeDamage(amount, knockback);
 
             var p = e.transform.position + Vector3.up * (e.def.height + 0.2f);
-            GameUI.Popup(p, Mathf.RoundToInt(amount).ToString(), e.IsLit ? new Color(1f, 0.9f, 0.7f) : new Color(0.75f, 0.8f, 0.95f), 1f);
+            if (crit)
+            {
+                FX.Crit(p);
+                GameUI.Popup(p, Mathf.RoundToInt(amount) + "!", new Color(1f, 0.85f, 0.3f), 1.35f);
+            }
+            else
+            {
+                GameUI.Popup(p, Mathf.RoundToInt(amount).ToString(), e.IsLit ? new Color(1f, 0.9f, 0.7f) : new Color(0.75f, 0.8f, 0.95f), 1f);
+            }
         }
 
         public void OnEnemyKilled(Enemy e)
         {
             kills++;
+            SoulOrb.Spawn(e.transform.position, e.def.xp, e.def.soulColor);
+        }
+
+        public void AddXP(int amount)
+        {
+            xp += amount;
+            while (xp >= xpToNext)
+            {
+                xp -= xpToNext;
+                level++;
+                xpToNext = XPForLevel(level);
+                pendingLevelUps++;
+            }
+            if (pendingLevelUps > 0 && IsPlaying) OpenLevelUp();
+        }
+
+        void OpenLevelUp()
+        {
+            var pool = upgrades.FindAll(u => u.Available);
+            if (pool.Count == 0)
+            {
+                pendingLevelUps = 0;
+                if (PlayerController.Instance) PlayerController.Instance.Heal(30f);
+                return;
+            }
+            resumeState = State;
+            State = GameState.LevelUp;
+            Time.timeScale = 0f;
+
+            int n = Mathf.Min(3, pool.Count);
+            offer = new Upgrade[n];
+            for (int i = 0; i < n; i++)
+            {
+                int idx = Random.Range(0, pool.Count);
+                offer[i] = pool[idx];
+                pool.RemoveAt(idx);
+            }
+        }
+
+        public void ChooseUpgrade(int index)
+        {
+            if (State != GameState.LevelUp || index < 0 || index >= offer.Length) return;
+            var u = offer[index];
+            u.stacks++;
+            u.apply(this);
+            pendingLevelUps--;
+            FX.Magic(PlayerController.Instance ? PlayerController.Instance.transform.position + Vector3.up : Vector3.zero, u.color, 20);
+
+            State = resumeState;
+            Time.timeScale = 1f;
+            if (pendingLevelUps > 0) OpenLevelUp();
         }
 
         public void OnPlayerDied()
@@ -259,7 +336,6 @@ namespace LastLantern
             Time.timeScale = 0.4f;
         }
 
-        // rebuilds everything in place, so the scene doesn't have to be in Build Settings
         public void Restart()
         {
             Time.timeScale = 1f;

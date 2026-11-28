@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace LastLantern
 {
@@ -8,17 +8,11 @@ namespace LastLantern
 
         static readonly Color BoltColor = new Color(0.45f, 0.8f, 1f);
         const float Radius = 0.4f;
-        const float MoveSpeed = 6f;
-        const float MaxHP = 100f;
-        const float FireRate = 3.5f;
-        const float Damage = 10f;
-        const float DashCooldown = 1.4f;
 
         public float hp;
-        public float maxHP = MaxHP;
         public bool Dead { get; private set; }
         public Vector3 AimPoint { get; private set; }
-        public float DashReady01 => 1f - Mathf.Clamp01(dashCooldownTimer / DashCooldown);
+        public float DashReady01 => 1f - Mathf.Clamp01(dashCooldownTimer / Stats.dashCooldown);
 
         Rigidbody rb;
         Transform visual;
@@ -30,6 +24,9 @@ namespace LastLantern
         Vector3 dashDir;
         Vector3 knock;
         float fireTimer, dashTimer, dashCooldownTimer, invulnTimer, lastFireTime = -10f, flash;
+
+        PlayerStats Stats => GameManager.Instance.stats;
+        bool InLight => Lantern.Instance && Lantern.Instance.IsLit(transform.position);
 
         public static PlayerController Create(Vector3 position)
         {
@@ -52,7 +49,7 @@ namespace LastLantern
 
         void Build()
         {
-            hp = maxHP;
+            hp = Stats.maxHP;
             visual = ModelLibrary.Spawn("character-keeper", transform.position, 0f, 1.6f, transform).transform;
             visual.localPosition = Vector3.zero;
             var model = visual.Find("Model");
@@ -102,6 +99,8 @@ namespace LastLantern
                 return;
             }
 
+            if (Stats.regen > 0f) Heal(Stats.regen * dt);
+
             UpdateAim();
             var m = GameInput.Move;
             moveInput = new Vector3(m.x, 0f, m.y);
@@ -112,7 +111,7 @@ namespace LastLantern
             {
                 dashDir = moveInput.sqrMagnitude > 0.01f ? moveInput.normalized : aimDir;
                 dashTimer = 0.18f;
-                dashCooldownTimer = DashCooldown;
+                dashCooldownTimer = Stats.dashCooldown;
                 FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 8);
             }
             if (dashTimer > 0f) FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 1);
@@ -121,7 +120,8 @@ namespace LastLantern
             if (GameInput.FireHeld && fireTimer <= 0f)
             {
                 Shoot();
-                fireTimer = 1f / FireRate;
+                float rate = Stats.fireRate * (Stats.sanctuary && InLight ? 1.15f : 1f);
+                fireTimer = 1f / rate;
             }
 
             bool firing = Time.time - lastFireTime < 0.25f;
@@ -130,7 +130,7 @@ namespace LastLantern
                 visual.rotation = Quaternion.Slerp(visual.rotation, Quaternion.LookRotation(face), 1f - Mathf.Exp(-18f * dt));
 
             if (dashTimer > 0f) anim.Loop("sprint", 1.6f);
-            else if (moveInput.sqrMagnitude > 0.01f) anim.Loop("walk", MoveSpeed / 4f);
+            else if (moveInput.sqrMagnitude > 0.01f) anim.Loop("walk", Stats.moveSpeed / 4f);
             else if (firing) anim.Loop("holding-right-shoot");
             else anim.Loop("idle");
         }
@@ -154,8 +154,16 @@ namespace LastLantern
         void Shoot()
         {
             lastFireTime = Time.time;
+            var s = Stats;
+            int n = Mathf.Max(1, s.projectiles);
+            float spread = n > 1 ? Mathf.Min(9f * (n - 1), 36f) : 0f;
             var origin = transform.position + Vector3.up * 0.9f + aimDir * 0.5f;
-            Projectile.Spawn(origin, aimDir, Damage, 17f, 0, 0.35f, BoltColor);
+            for (int i = 0; i < n; i++)
+            {
+                float a = n > 1 ? -spread * 0.5f + spread * i / (n - 1) : 0f;
+                var dir = Quaternion.Euler(0f, a, 0f) * aimDir;
+                Projectile.Spawn(origin, dir, s.damage, s.projectileSpeed, s.pierce, s.projectileSize, BoltColor);
+            }
             FX.Magic(origin, BoltColor, 2);
         }
 
@@ -168,7 +176,7 @@ namespace LastLantern
                 return;
             }
 
-            var v = moveInput * MoveSpeed;
+            var v = moveInput * Stats.moveSpeed;
             if (dashTimer > 0f) v = dashDir * 22f;
             v += knock;
             knock = Vector3.MoveTowards(knock, Vector3.zero, 40f * Time.fixedDeltaTime);
@@ -187,6 +195,7 @@ namespace LastLantern
         public void TakeDamage(float amount, Vector3 from)
         {
             if (Dead || invulnTimer > 0f || dashTimer > 0f) return;
+            if (Stats.sanctuary && InLight) amount *= 0.75f;
             hp -= amount;
             invulnTimer = 0.6f;
             flash = 1f;
@@ -208,7 +217,7 @@ namespace LastLantern
         public void Heal(float amount)
         {
             if (Dead) return;
-            hp = Mathf.Min(maxHP, hp + amount);
+            hp = Mathf.Min(Stats.maxHP, hp + amount);
         }
     }
 }

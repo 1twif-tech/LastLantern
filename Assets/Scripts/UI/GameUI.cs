@@ -3,7 +3,6 @@ using UnityEngine;
 
 namespace LastLantern
 {
-    // IMGUI for now, good enough until the game itself is done
     public class GameUI : MonoBehaviour
     {
         struct FloatingText
@@ -83,7 +82,11 @@ namespace LastLantern
             DrawHud(gm);
             DrawBanner();
 
-            if (gm.State == GameState.GameOver) DrawGameOver(gm);
+            switch (gm.State)
+            {
+                case GameState.LevelUp: DrawLevelUp(gm); break;
+                case GameState.GameOver: DrawGameOver(gm); break;
+            }
         }
 
         // ---------- HUD ----------
@@ -98,8 +101,8 @@ namespace LastLantern
             if (player)
             {
                 Label(new Rect(x, y, w, h), "СМОТРИТЕЛЬ", 18, Color.white, TextAnchor.UpperLeft);
-                Bar(new Rect(x, y + 24 * s, w, h), player.hp / player.maxHP, new Color(0.85f, 0.2f, 0.25f),
-                    Mathf.CeilToInt(player.hp) + " / " + Mathf.RoundToInt(player.maxHP));
+                Bar(new Rect(x, y + 24 * s, w, h), player.hp / gm.stats.maxHP, new Color(0.85f, 0.2f, 0.25f),
+                    Mathf.CeilToInt(player.hp) + " / " + Mathf.RoundToInt(gm.stats.maxHP));
             }
             if (lantern)
             {
@@ -123,20 +126,28 @@ namespace LastLantern
                 Label(new Rect(0, 104 * s, Screen.width, 30 * s), "ФОНАРЬ АТАКУЮТ!", 22, new Color(1f, 0.35f, 0.25f, a), TextAnchor.UpperCenter);
             }
 
+            // right side stats
             float rx = Screen.width - 330 * s;
             Rect(new Rect(rx - 12 * s, 14 * s, 330 * s, 80 * s), Panel);
             Label(new Rect(rx, 22 * s, 300 * s, 30 * s), "Убито: " + gm.kills, 20, Color.white, TextAnchor.UpperLeft);
             Label(new Rect(rx, 50 * s, 300 * s, 30 * s), "Лучшая волна: " + gm.bestWave, 20, Gold, TextAnchor.UpperLeft);
 
+            // xp bar
+            float xpY = Screen.height - 34 * s;
+            var xpRect = new Rect(120 * s, xpY, Screen.width - 240 * s, 16 * s);
+            Bar(xpRect, gm.xpToNext > 0 ? (float)gm.xp / gm.xpToNext : 0f, new Color(0.35f, 0.95f, 0.75f), null);
+            Label(new Rect(20 * s, xpY - 8 * s, 100 * s, 30 * s), "УР " + gm.level, 22, new Color(0.5f, 1f, 0.8f), TextAnchor.UpperLeft);
+
+            // dash
             if (player)
             {
-                float xpY = Screen.height - 34 * s;
                 var dr = new Rect(Screen.width - 130 * s, xpY - 8 * s, 120 * s, 30 * s);
                 var dc = player.DashReady01 >= 1f ? new Color(0.6f, 0.85f, 1f) : new Color(0.5f, 0.5f, 0.6f);
                 Label(dr, "РЫВОК", 20, dc, TextAnchor.UpperRight);
             }
 
-            if (player && player.hp / player.maxHP < 0.3f && !player.Dead)
+            // low health warning overlay
+            if (player && player.hp / gm.stats.maxHP < 0.3f && !player.Dead)
             {
                 float a = 0.12f + Mathf.Sin(Time.unscaledTime * 6f) * 0.06f;
                 Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.6f, 0f, 0f, a));
@@ -198,11 +209,12 @@ namespace LastLantern
                 "Мертвецы жаждут погасить последний свет на кладбище. Не дайте ему угаснуть.", 24, new Color(0.85f, 0.85f, 0.95f), TextAnchor.UpperCenter);
 
             float bw = 900 * s, bx = (Screen.width - bw) * 0.5f, by = cy + 200 * s;
-            Rect(new Rect(bx, by, bw, 260 * s), Panel);
+            Rect(new Rect(bx, by, bw, 330 * s), Panel);
             string[] lines =
             {
                 "<color=#ffd27a>WASD</color>  движение          <color=#ffd27a>Мышь</color>  прицел          <color=#ffd27a>ЛКМ</color>  стрельба",
                 "<color=#ffd27a>Пробел / ПКМ</color>  рывок",
+                "<color=#ffd27a>1 / 2 / 3</color>  выбор благословения",
                 "",
                 "Свет фонаря <color=#ffd27a>сужается</color>, когда фонарь получает урон.",
                 "Нежить в свете <color=#ffd27a>уязвима</color> и получает на 25% больше урона.",
@@ -212,11 +224,44 @@ namespace LastLantern
                 Label(new Rect(bx, by + 22 * s + i * 36 * s, bw, 36 * s), lines[i], 21, Color.white, TextAnchor.UpperCenter);
 
             float a = 0.6f + Mathf.Sin(Time.unscaledTime * 4f) * 0.4f;
-            Label(new Rect(0, by + 290 * s, Screen.width, 40 * s), "Щёлкните или нажмите ПРОБЕЛ, чтобы начать", 30, new Color(1f, 1f, 1f, a), TextAnchor.UpperCenter);
+            Label(new Rect(0, by + 360 * s, Screen.width, 40 * s), "Щёлкните или нажмите ПРОБЕЛ, чтобы начать", 30, new Color(1f, 1f, 1f, a), TextAnchor.UpperCenter);
             if (gm.bestWave > 0)
-                Label(new Rect(0, by + 340 * s, Screen.width, 30 * s), "Рекорд: волна " + gm.bestWave, 20, Gold, TextAnchor.UpperCenter);
+                Label(new Rect(0, by + 410 * s, Screen.width, 30 * s), "Рекорд: волна " + gm.bestWave, 20, Gold, TextAnchor.UpperCenter);
             Label(new Rect(0, Screen.height - 40 * s, Screen.width - 20 * s, 30 * s), "3D-модели и частицы: Kenney.nl (CC0)", 16,
                 new Color(1f, 1f, 1f, 0.5f), TextAnchor.UpperRight);
+        }
+
+        void DrawLevelUp(GameManager gm)
+        {
+            Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0.03f, 0.65f));
+            Label(new Rect(0, Screen.height * 0.16f, Screen.width, 70 * s), "УРОВЕНЬ " + gm.level, 60, new Color(0.5f, 1f, 0.8f), TextAnchor.UpperCenter);
+            Label(new Rect(0, Screen.height * 0.16f + 74 * s, Screen.width, 40 * s), "Выберите благословение", 26, Color.white, TextAnchor.UpperCenter);
+
+            int n = gm.offer.Length;
+            float cw = 360 * s, ch = 250 * s, gap = 30 * s;
+            float total = n * cw + (n - 1) * gap;
+            float x0 = (Screen.width - total) * 0.5f, y0 = Screen.height * 0.38f;
+            var mouse = Event.current.mousePosition;
+            for (int i = 0; i < n; i++)
+            {
+                var u = gm.offer[i];
+                var r = new Rect(x0 + i * (cw + gap), y0, cw, ch);
+                bool hover = r.Contains(mouse);
+                Rect(r, hover ? new Color(0.12f, 0.12f, 0.2f, 0.95f) : new Color(0.06f, 0.06f, 0.11f, 0.92f));
+                Rect(new Rect(r.x, r.y, r.width, 6 * s), u.color);
+                if (hover) Outline(r, u.color);
+                Label(new Rect(r.x + 16 * s, r.y + 16 * s, 60 * s, 30 * s), "[" + (i + 1) + "]", 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperLeft);
+                Label(new Rect(r.x, r.y + 50 * s, r.width, 40 * s), u.title, 27, u.color, TextAnchor.UpperCenter);
+                WrappedLabel(new Rect(r.x + 24 * s, r.y + 104 * s, r.width - 48 * s, 90 * s), u.description, 21, Color.white);
+                Label(new Rect(r.x, r.y + ch - 42 * s, r.width, 30 * s), "Ранг " + u.stacks + " / " + u.maxStacks, 18, new Color(0.7f, 0.7f, 0.8f), TextAnchor.UpperCenter);
+
+                if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && hover)
+                {
+                    Event.current.Use();
+                    gm.ChooseUpgrade(i);
+                    return;
+                }
+            }
         }
 
         void DrawGameOver(GameManager gm)
@@ -225,7 +270,8 @@ namespace LastLantern
             float y = Screen.height * 0.3f;
             Label(new Rect(0, y, Screen.width, 90 * s), gm.gameOverTitle, 76, new Color(1f, 0.35f, 0.3f), TextAnchor.UpperCenter);
             Label(new Rect(0, y + 100 * s, Screen.width, 40 * s), gm.gameOverReason, 24, new Color(0.9f, 0.85f, 0.85f), TextAnchor.UpperCenter);
-            Label(new Rect(0, y + 160 * s, Screen.width, 40 * s), "Волна " + gm.wave + "     Убито " + gm.kills, 28, Color.white, TextAnchor.UpperCenter);
+            Label(new Rect(0, y + 160 * s, Screen.width, 40 * s),
+                "Волна " + gm.wave + "     Убито " + gm.kills + "     Уровень " + gm.level, 28, Color.white, TextAnchor.UpperCenter);
             Label(new Rect(0, y + 204 * s, Screen.width, 40 * s), "Рекорд: волна " + gm.bestWave, 24, Gold, TextAnchor.UpperCenter);
             float a = 0.6f + Mathf.Sin(Time.unscaledTime * 4f) * 0.4f;
             Label(new Rect(0, y + 270 * s, Screen.width, 40 * s), "Нажмите R, чтобы снова зажечь фонарь", 30, new Color(1f, 1f, 1f, a), TextAnchor.UpperCenter);
@@ -241,6 +287,15 @@ namespace LastLantern
             GUI.color = old;
         }
 
+        void Outline(Rect r, Color c)
+        {
+            float t = 2f * s;
+            Rect(new Rect(r.x, r.y, r.width, t), c);
+            Rect(new Rect(r.x, r.yMax - t, r.width, t), c);
+            Rect(new Rect(r.x, r.y, t, r.height), c);
+            Rect(new Rect(r.xMax - t, r.y, t, r.height), c);
+        }
+
         void Bar(Rect r, float t, Color fill, string text)
         {
             Rect(r, new Color(0f, 0f, 0f, 0.6f));
@@ -254,11 +309,22 @@ namespace LastLantern
         {
             style.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * s));
             style.alignment = anchor;
+            style.wordWrap = false;
             var shadow = new Color(0f, 0f, 0f, color.a * 0.85f);
             style.normal.textColor = shadow;
             GUI.Label(new Rect(r.x + 2 * s, r.y + 2 * s, r.width, r.height), StripColorTags(text), style);
             style.normal.textColor = color;
             GUI.Label(r, text, style);
+        }
+
+        void WrappedLabel(Rect r, string text, int size, Color color)
+        {
+            style.fontSize = Mathf.Max(8, Mathf.RoundToInt(size * s));
+            style.alignment = TextAnchor.UpperCenter;
+            style.wordWrap = true;
+            style.normal.textColor = color;
+            GUI.Label(r, text, style);
+            style.wordWrap = false;
         }
 
         static string StripColorTags(string text)

@@ -37,6 +37,17 @@ namespace LastLantern
             Pressed(Key.Space) || Pressed(Key.Enter) ||
             (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
 
+        public static int ChoicePressed
+        {
+            get
+            {
+                if (Pressed(Key.Digit1) || Pressed(Key.Numpad1)) return 0;
+                if (Pressed(Key.Digit2) || Pressed(Key.Numpad2)) return 1;
+                if (Pressed(Key.Digit3) || Pressed(Key.Numpad3)) return 2;
+                return -1;
+            }
+        }
+
         static bool Pressed(Key key)
         {
             var k = Keyboard.current;
