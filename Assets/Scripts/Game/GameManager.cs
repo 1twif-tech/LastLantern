@@ -79,7 +79,7 @@ namespace LastLantern
             moon.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
         }
 
-        static int XPForLevel(int lvl) => 4 + (lvl - 1) * 3;
+        static int XPForLevel(int lvl) => 6 + (lvl - 1) * 5 + (lvl - 1) * (lvl - 1) / 2;
 
         void Update()
         {
