@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
 using UnityEngine;
 
 namespace LastLantern
@@ -64,10 +64,10 @@ namespace LastLantern
 
         public bool Alive => state != State.Dying;
         public bool IsLit { get; private set; }
-        public bool CanBeHit => Alive && state != State.Rising && (!def.ghost || IsLit);
+        public bool CanBeHit => Alive && state != State.Rising && (!def.ghost || IsLit || Time.time < revealedUntil);
 
         State state;
-        float stateTimer, attackTimer, pendingHit = -1f, flash, speedMultiplier = 1f;
+        float stateTimer, attackTimer, pendingHit = -1f, flash, speedMultiplier = 1f, revealedUntil;
         bool attackingPlayer;
         Vector3 moveDir, knock;
         Rigidbody rb;
@@ -137,6 +137,11 @@ namespace LastLantern
         void OnDestroy()
         {
             All.Remove(this);
+        }
+
+        public void Reveal()
+        {
+            revealedUntil = Time.time + 5f;
         }
 
         void Update()

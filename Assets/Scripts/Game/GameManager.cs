@@ -107,6 +107,12 @@ namespace LastLantern
 
         void UpdatePlaying()
         {
+            if (GameInput.FlarePressed && Lantern.Instance)
+            {
+                if (Lantern.Instance.FlareReady) Lantern.Instance.Flare(45f + wave * 9f + stats.damage * 1.5f);
+                else GameUI.ShowBanner("Вспышка ещё не заряжена", 0.8f, new Color(0.7f, 0.7f, 0.8f));
+            }
+
             float dt = Time.deltaTime;
             if (State == GameState.WaveBreak)
             {
@@ -258,6 +264,7 @@ namespace LastLantern
         {
             kills++;
             SoulOrb.Spawn(e.transform.position, e.def.xp, e.def.soulColor);
+            if (Lantern.Instance) Lantern.Instance.AddFlareCharge(e.def.elite ? 0.12f : 0.035f);
         }
 
         public void AddXP(int amount)

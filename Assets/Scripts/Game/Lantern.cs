@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace LastLantern
@@ -13,14 +13,21 @@ namespace LastLantern
         public float maxHP = 150f;
         public float hp;
         public float baseRadius = 9.5f;
+        public float radiusMultiplier = 1f;
+        public float flareCharge;
+        public float flareChargeMultiplier = 1f;
 
         public float CurrentRadius { get; private set; }
+        public bool FlareReady => flareCharge >= 1f;
+        public bool Revealing => Time.time < revealUntil;
         public bool UnderAttack => Time.time - lastHitTime < 1.5f;
         public bool Destroyed => hp <= 0f;
-        public float TargetRadius => baseRadius * Mathf.Lerp(0.4f, 1f, hp / maxHP);
+        public float TargetRadius => baseRadius * radiusMultiplier * Mathf.Lerp(0.4f, 1f, hp / maxHP);
 
+        float revealUntil;
         float lastHitTime = -10f;
         float flash;
+        float flareLightBoost;
         Light glow;
         LineRenderer ring;
         ModelTint tint;
@@ -47,9 +54,9 @@ namespace LastLantern
 
         void Build()
         {
-            ModelLibrary.Spawn("altar-stone", Vector3.zero, 0f, 0.9f, out var baseSize, transform);
+            var baseModel = ModelLibrary.Spawn("altar-stone", Vector3.zero, 0f, 0.9f, out var baseSize, transform);
             float top = baseSize.y;
-            ModelLibrary.Spawn("lantern-candle", new Vector3(0f, top, 0f), 0f, 1.4f, transform);
+            var lamp = ModelLibrary.Spawn("lantern-candle", new Vector3(0f, top, 0f), 0f, 1.4f, transform);
             tint = new ModelTint(gameObject);
 
             var col = gameObject.AddComponent<CapsuleCollider>();
@@ -90,11 +97,15 @@ namespace LastLantern
             float dt = Time.deltaTime;
             CurrentRadius = Mathf.Lerp(CurrentRadius, Destroyed ? 0f : TargetRadius, 1f - Mathf.Exp(-4f * dt));
 
+            if (!Destroyed && GameManager.Instance && GameManager.Instance.State == GameState.WaveActive)
+                flareCharge = Mathf.Min(1f, flareCharge + dt * 0.012f * flareChargeMultiplier);
+
             flash = Mathf.Max(0f, flash - dt * 5f);
+            flareLightBoost = Mathf.Max(0f, flareLightBoost - dt * 6f);
             tint.SetFlash(new Color(1f, 0.3f, 0.2f), flash * 0.8f);
 
             float flicker = Mathf.PerlinNoise(Time.time * 3.1f, 0.37f) * 0.35f + Mathf.PerlinNoise(Time.time * 11f, 1.7f) * 0.15f;
-            glow.intensity = Destroyed ? 0f : (6f + flicker * 3f) * Mathf.Lerp(0.6f, 1f, hp / maxHP);
+            glow.intensity = Destroyed ? 0f : (6f + flicker * 3f + flareLightBoost * 30f) * Mathf.Lerp(0.6f, 1f, hp / maxHP);
             glow.range = CurrentRadius * 1.45f + 1f;
 
             UpdateRing();
@@ -114,16 +125,22 @@ namespace LastLantern
             float pulse = 0.35f + Mathf.Sin(Time.time * 2f) * 0.1f + (UnderAttack ? 0.3f : 0f);
             var col = UnderAttack ? Color.Lerp(LightColor, new Color(1f, 0.25f, 0.15f), 0.6f) : LightColor;
             col.a = pulse;
-            col *= 1.2f;
+            col *= Revealing ? 2f : 1.2f;
             ring.startColor = col;
             ring.endColor = col;
         }
 
         public bool IsLit(Vector3 p)
         {
+            if (Revealing) return true;
             var d = p - transform.position;
             d.y = 0f;
             return d.sqrMagnitude <= CurrentRadius * CurrentRadius;
+        }
+
+        public void AddFlareCharge(float amount)
+        {
+            flareCharge = Mathf.Min(1f, flareCharge + amount * flareChargeMultiplier);
         }
 
         public void TakeDamage(float amount)
@@ -145,6 +162,29 @@ namespace LastLantern
         {
             if (Destroyed) return;
             hp = Mathf.Min(maxHP, hp + amount);
+        }
+
+        public void Flare(float damage)
+        {
+            if (!FlareReady || Destroyed) return;
+            flareCharge = 0f;
+            flareLightBoost = 1f;
+            revealUntil = Time.time + 5f;
+            float radius = CurrentRadius * 1.15f + 1f;
+            FX.Ring(transform.position, radius, new Color(1f, 0.8f, 0.45f, 1f) * 2.5f, 0.7f);
+            FX.Embers(transform.position + Vector3.up * 1.5f, 40);
+
+            var enemies = Enemy.All.ToArray();
+            foreach (var e in enemies)
+            {
+                if (!e || !e.Alive) continue;
+                var d = e.transform.position - transform.position;
+                d.y = 0f;
+                if (d.magnitude > radius) continue;
+                e.Reveal();
+                GameManager.Instance.DealDamage(e, damage, d.normalized * 14f, false);
+            }
+            GameUI.ShowBanner("ВСПЫШКА!", 1.2f, new Color(1f, 0.85f, 0.45f));
         }
     }
 }

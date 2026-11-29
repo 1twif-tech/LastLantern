@@ -97,7 +97,7 @@ namespace LastLantern
             var lantern = Lantern.Instance;
             float x = 28 * s, y = 26 * s, w = 380 * s, h = 26 * s;
 
-            Rect(new Rect(x - 12 * s, y - 12 * s, w + 24 * s, 130 * s), Panel);
+            Rect(new Rect(x - 12 * s, y - 12 * s, w + 24 * s, 168 * s), Panel);
             if (player)
             {
                 Label(new Rect(x, y, w, h), "СМОТРИТЕЛЬ", 18, Color.white, TextAnchor.UpperLeft);
@@ -110,6 +110,11 @@ namespace LastLantern
                 var lanternColor = lantern.UnderAttack && Mathf.Repeat(Time.unscaledTime * 4f, 1f) > 0.5f ? new Color(1f, 0.35f, 0.2f) : new Color(1f, 0.62f, 0.2f);
                 Bar(new Rect(x, y + 82 * s, w, h), lantern.hp / lantern.maxHP, lanternColor,
                     Mathf.CeilToInt(lantern.hp) + " / " + Mathf.RoundToInt(lantern.maxHP));
+
+                string flareText = lantern.FlareReady ? "ВСПЫШКА ГОТОВА  [Q]" : "ВСПЫШКА";
+                var flareColor = lantern.FlareReady ? Color.Lerp(Gold, Color.white, Mathf.PingPong(Time.unscaledTime * 2f, 1f)) : new Color(0.7f, 0.7f, 0.8f);
+                Label(new Rect(x, y + 114 * s, w, h), flareText, 16, flareColor, TextAnchor.UpperLeft);
+                Bar(new Rect(x, y + 136 * s, w, 10 * s), lantern.flareCharge, new Color(1f, 0.85f, 0.45f), null);
             }
 
             // wave info
@@ -213,12 +218,13 @@ namespace LastLantern
             string[] lines =
             {
                 "<color=#ffd27a>WASD</color>  движение          <color=#ffd27a>Мышь</color>  прицел          <color=#ffd27a>ЛКМ</color>  стрельба",
-                "<color=#ffd27a>Пробел / ПКМ</color>  рывок",
+                "<color=#ffd27a>Пробел / ПКМ</color>  рывок          <color=#ffd27a>Q</color>  вспышка фонаря",
                 "<color=#ffd27a>1 / 2 / 3</color>  выбор благословения",
                 "",
                 "Свет фонаря <color=#ffd27a>сужается</color>, когда фонарь получает урон.",
                 "Нежить в свете <color=#ffd27a>уязвима</color> и получает на 25% больше урона.",
                 "<color=#9cc8ff>Призраков</color> можно ранить только в свете.",
+                "Убийства заряжают <color=#ffd27a>Вспышку</color>, которая отбрасывает всех врагов в свете.",
             };
             for (int i = 0; i < lines.Length; i++)
                 Label(new Rect(bx, by + 22 * s + i * 36 * s, bw, 36 * s), lines[i], 21, Color.white, TextAnchor.UpperCenter);

@@ -31,6 +31,8 @@ namespace LastLantern
             Pressed(Key.Space) || Pressed(Key.LeftShift) ||
             (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
 
+        public static bool FlarePressed => Pressed(Key.Q) || Pressed(Key.E);
+
         public static bool RestartPressed => Pressed(Key.R);
 
         public static bool ConfirmPressed =>
