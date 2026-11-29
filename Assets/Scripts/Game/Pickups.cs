@@ -60,4 +60,65 @@ namespace LastLantern
             }
         }
     }
+
+    public class OrbitFlames : MonoBehaviour
+    {
+        static readonly Collider[] Buffer = new Collider[16];
+        readonly List<Transform> wisps = new List<Transform>();
+        readonly Dictionary<Enemy, float> cooldowns = new Dictionary<Enemy, float>();
+        readonly List<Enemy> expired = new List<Enemy>();
+        float angle;
+
+        void Update()
+        {
+            var gm = GameManager.Instance;
+            if (!gm) return;
+            int count = gm.stats.orbitFlames;
+            while (wisps.Count < count) wisps.Add(CreateWisp());
+            if (count == 0) return;
+
+            float dt = Time.deltaTime;
+            angle += dt * 170f;
+            const float radius = 2.2f;
+            for (int i = 0; i < wisps.Count; i++)
+            {
+                float a = (angle + i * 360f / wisps.Count) * Mathf.Deg2Rad;
+                wisps[i].position = transform.position + new Vector3(Mathf.Cos(a) * radius, 0.9f, Mathf.Sin(a) * radius);
+                if (Random.value < 0.25f) FX.Embers(wisps[i].position, 1);
+                Burn(wisps[i].position, gm);
+            }
+
+            expired.Clear();
+            foreach (var kv in cooldowns) if (Time.time > kv.Value || !kv.Key) expired.Add(kv.Key);
+            foreach (var e in expired) cooldowns.Remove(e);
+        }
+
+        void Burn(Vector3 pos, GameManager gm)
+        {
+            int n = Physics.OverlapSphereNonAlloc(pos, 0.6f, Buffer, ~0, QueryTriggerInteraction.Collide);
+            for (int i = 0; i < n; i++)
+            {
+                var e = Buffer[i].GetComponentInParent<Enemy>();
+                if (e == null || !e.CanBeHit || cooldowns.ContainsKey(e)) continue;
+                cooldowns[e] = Time.time + 0.45f;
+                var push = e.transform.position - transform.position;
+                push.y = 0f;
+                gm.DealDamage(e, gm.stats.damage * 0.7f, push.normalized * 3f, false);
+                FX.Hit(pos, new Color(1f, 0.6f, 0.2f));
+            }
+        }
+
+        Transform CreateWisp()
+        {
+            var go = new GameObject("Wisp");
+            FX.GlowQuad(go.transform, "light_01", new Color(1f, 0.55f, 0.2f) * 2.5f, 1.3f);
+            FX.GlowQuad(go.transform, "flame_03", new Color(1f, 0.8f, 0.4f) * 2f, 0.8f);
+            return go.transform;
+        }
+
+        void OnDestroy()
+        {
+            foreach (var w in wisps) if (w) Destroy(w.gameObject);
+        }
+    }
 }

@@ -265,6 +265,21 @@ namespace LastLantern
             kills++;
             SoulOrb.Spawn(e.transform.position, e.def.xp, e.def.soulColor);
             if (Lantern.Instance) Lantern.Instance.AddFlareCharge(e.def.elite ? 0.12f : 0.035f);
+
+            if (stats.emberBurst > 0)
+            {
+                float radius = 2.2f + stats.emberBurst * 0.3f;
+                float dmg = stats.damage * 0.35f * stats.emberBurst;
+                FX.Embers(e.transform.position + Vector3.up * 0.6f, 14);
+                FX.Ring(e.transform.position, radius, new Color(1f, 0.5f, 0.15f) * 1.5f, 0.35f);
+                foreach (var other in Enemy.All.ToArray())
+                {
+                    if (!other || other == e) continue;
+                    var d = other.transform.position - e.transform.position;
+                    d.y = 0f;
+                    if (d.sqrMagnitude <= radius * radius) DealDamage(other, dmg, d.normalized * 3f, false);
+                }
+            }
         }
 
         public void AddXP(int amount)

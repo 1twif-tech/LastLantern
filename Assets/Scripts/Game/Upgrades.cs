@@ -19,6 +19,8 @@ namespace LastLantern
         public float pickupRadius = 2.5f;
         public float regen;
         public float dashCooldown = 1.4f;
+        public int orbitFlames;
+        public int emberBurst;
         public bool sanctuary;
     }
 
@@ -53,6 +55,8 @@ namespace LastLantern
                 g.stats.projectileSpeed *= 1.25f;
                 g.stats.projectileSize *= 1.2f;
             }),
+            New("Блуждающие огни", "Вокруг вас кружит огонёк и обжигает нежить.", 4, Arcane, g => g.stats.orbitFlames += 1),
+            New("Взрыв углей", "Убитая нежить взрывается и ранит соседей.", 3, Offense, g => g.stats.emberBurst += 1),
             New("Быстрые сапоги", "+12% к скорости бега, рывок восстанавливается быстрее.", 4, Defense, g =>
             {
                 g.stats.moveSpeed *= 1.12f;
@@ -65,11 +69,19 @@ namespace LastLantern
             }),
             New("Второе дыхание", "Восстановление 1 здоровья в секунду.", 3, Defense, g => g.stats.regen += 1f),
             New("Магнит душ", "+40% к радиусу сбора душ.", 3, Defense, g => g.stats.pickupRadius *= 1.4f),
+            New("Яркое пламя", "+15% к радиусу света фонаря.", 5, Light, g =>
+            {
+                if (Lantern.Instance) Lantern.Instance.radiusMultiplier *= 1.15f;
+            }),
             New("Оберег фонаря", "+60 к прочности фонаря и ремонт на 60.", 5, Light, g =>
             {
                 if (!Lantern.Instance) return;
                 Lantern.Instance.maxHP += 60f;
                 Lantern.Instance.Heal(60f);
+            }),
+            New("Растопка", "Вспышка фонаря заряжается на 35% быстрее.", 3, Light, g =>
+            {
+                if (Lantern.Instance) Lantern.Instance.flareChargeMultiplier *= 1.35f;
             }),
             New("Святилище", "В свете фонаря: на 25% меньше урона и на 15% быстрее стрельба.", 1, Light, g => g.stats.sanctuary = true),
         };
