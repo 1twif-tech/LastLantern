@@ -85,6 +85,7 @@ namespace LastLantern
             switch (gm.State)
             {
                 case GameState.LevelUp: DrawLevelUp(gm); break;
+                case GameState.Paused: DrawPause(); break;
                 case GameState.GameOver: DrawGameOver(gm); break;
             }
         }
@@ -131,11 +132,23 @@ namespace LastLantern
                 Label(new Rect(0, 104 * s, Screen.width, 30 * s), "ФОНАРЬ АТАКУЮТ!", 22, new Color(1f, 0.35f, 0.25f, a), TextAnchor.UpperCenter);
             }
 
+            // boss bar
+            if (gm.boss && gm.boss.Alive)
+            {
+                float bw = 720 * s;
+                var r = new Rect((Screen.width - bw) * 0.5f, 140 * s, bw, 22 * s);
+                Label(new Rect(0, r.y - 30 * s, Screen.width, 30 * s), gm.boss.def.displayName.ToUpper(), 22, new Color(1f, 0.35f, 0.4f), TextAnchor.UpperCenter);
+                Bar(r, gm.boss.hp / gm.boss.maxHp, new Color(0.75f, 0.1f, 0.2f), null);
+            }
+
             // right side stats
             float rx = Screen.width - 330 * s;
-            Rect(new Rect(rx - 12 * s, 14 * s, 330 * s, 80 * s), Panel);
+            Rect(new Rect(rx - 12 * s, 14 * s, 330 * s, 108 * s), Panel);
             Label(new Rect(rx, 22 * s, 300 * s, 30 * s), "Убито: " + gm.kills, 20, Color.white, TextAnchor.UpperLeft);
             Label(new Rect(rx, 50 * s, 300 * s, 30 * s), "Лучшая волна: " + gm.bestWave, 20, Gold, TextAnchor.UpperLeft);
+            if (player)
+                Label(new Rect(rx, 78 * s, 300 * s, 30 * s), "Автострельба [F]: " + (player.AutoFire ? "<color=#8f8>ВКЛ</color>" : "ВЫКЛ"), 18,
+                    new Color(0.8f, 0.8f, 0.9f), TextAnchor.UpperLeft);
 
             // xp bar
             float xpY = Screen.height - 34 * s;
@@ -165,7 +178,7 @@ namespace LastLantern
             if (!cam) return;
             foreach (var e in Enemy.All)
             {
-                if (!e || !e.def.elite || !e.Alive) continue;
+                if (!e || !e.def.elite || e.def.boss || !e.Alive) continue;
                 var sp = cam.WorldToScreenPoint(e.transform.position + Vector3.up * (e.def.height + 0.4f));
                 if (sp.z < 0f) continue;
                 float w = 90 * s, h = 9 * s;
@@ -218,8 +231,8 @@ namespace LastLantern
             string[] lines =
             {
                 "<color=#ffd27a>WASD</color>  движение          <color=#ffd27a>Мышь</color>  прицел          <color=#ffd27a>ЛКМ</color>  стрельба",
-                "<color=#ffd27a>Пробел / ПКМ</color>  рывок          <color=#ffd27a>Q</color>  вспышка фонаря",
-                "<color=#ffd27a>1 / 2 / 3</color>  выбор благословения",
+                "<color=#ffd27a>Пробел / ПКМ</color>  рывок          <color=#ffd27a>Q</color>  вспышка фонаря          <color=#ffd27a>F</color>  автострельба",
+                "<color=#ffd27a>Esc</color>  пауза          <color=#ffd27a>1 / 2 / 3</color>  выбор благословения",
                 "",
                 "Свет фонаря <color=#ffd27a>сужается</color>, когда фонарь получает урон.",
                 "Нежить в свете <color=#ffd27a>уязвима</color> и получает на 25% больше урона.",
@@ -268,6 +281,13 @@ namespace LastLantern
                     return;
                 }
             }
+        }
+
+        void DrawPause()
+        {
+            Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0.03f, 0.6f));
+            Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80 * s), "ПАУЗА", 70, Gold, TextAnchor.UpperCenter);
+            Label(new Rect(0, Screen.height * 0.38f + 90 * s, Screen.width, 40 * s), "Esc - продолжить      R - начать заново", 26, Color.white, TextAnchor.UpperCenter);
         }
 
         void DrawGameOver(GameManager gm)

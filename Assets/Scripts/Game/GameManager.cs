@@ -5,7 +5,7 @@ using UnityEngine.SceneManagement;
 
 namespace LastLantern
 {
-    public enum GameState { Title, WaveBreak, WaveActive, LevelUp, GameOver }
+    public enum GameState { Title, WaveBreak, WaveActive, LevelUp, Paused, GameOver }
 
     public class GameManager : MonoBehaviour
     {
@@ -25,6 +25,7 @@ namespace LastLantern
         public int wave, kills, level = 1, xp, xpToNext, bestWave;
         public float breakTimer;
         public string gameOverTitle, gameOverReason;
+        public Enemy boss;
         public bool CollectAllSouls => State == GameState.WaveBreak;
         public int EnemiesRemaining => Enemy.All.Count + spawnQueue.Count;
 
@@ -99,6 +100,11 @@ namespace LastLantern
                     if (choice >= 0 && choice < offer.Length) ChooseUpgrade(choice);
                     break;
 
+                case GameState.Paused:
+                    if (GameInput.PausePressed) Resume();
+                    else if (GameInput.RestartPressed) Restart();
+                    break;
+
                 case GameState.GameOver:
                     if (GameInput.RestartPressed) Restart();
                     break;
@@ -107,6 +113,14 @@ namespace LastLantern
 
         void UpdatePlaying()
         {
+            if (GameInput.PausePressed)
+            {
+                resumeState = State;
+                State = GameState.Paused;
+                Time.timeScale = 0f;
+                return;
+            }
+
             if (GameInput.FlarePressed && Lantern.Instance)
             {
                 if (Lantern.Instance.FlareReady) Lantern.Instance.Flare(45f + wave * 9f + stats.damage * 1.5f);
@@ -146,13 +160,17 @@ namespace LastLantern
             State = GameState.WaveActive;
             BuildWave(wave);
             spawnTimer = 0.5f;
-            GameUI.ShowBanner("ВОЛНА " + wave, 2.5f, new Color(1f, 0.85f, 0.5f));
+            bool bossWave = wave % 5 == 0;
+            GameUI.ShowBanner(bossWave ? "ВОЛНА " + wave + "  -  ПОВЕЛИТЕЛЬ ВАМПИРОВ ПРОБУДИЛСЯ" : "ВОЛНА " + wave, 2.5f,
+                bossWave ? new Color(1f, 0.3f, 0.35f) : new Color(1f, 0.85f, 0.5f));
         }
 
         void BuildWave(int w)
         {
             spawnQueue.Clear();
             int budget = 6 + w * 5 + w * w / 3;
+            bool bossWave = w % 5 == 0;
+            if (bossWave) budget = budget * 2 / 3;
 
             var list = new List<EnemyKind>();
             while (budget > 0)
@@ -168,6 +186,7 @@ namespace LastLantern
                 int j = Random.Range(0, i + 1);
                 (list[i], list[j]) = (list[j], list[i]);
             }
+            if (bossWave) list.Insert(Mathf.Min(3, list.Count), EnemyKind.VampireLord);
             foreach (var k in list) spawnQueue.Enqueue(k);
         }
 
@@ -211,7 +230,9 @@ namespace LastLantern
             var def = EnemyDef.Get(kind);
             float hpMul = 1f + 0.14f * (wave - 1);
             float speedMul = Mathf.Min(1.3f, 1f + 0.015f * (wave - 1));
+            if (def.boss) hpMul = 1f + 0.5f * (wave / 5 - 1);
             var e = Enemy.Spawn(def, pos, rise, hpMul, speedMul);
+            if (def.boss) boss = e;
 
             if (def.ghost && !ghostHintShown)
             {
@@ -230,6 +251,7 @@ namespace LastLantern
         {
             State = GameState.WaveBreak;
             breakTimer = 6f;
+            boss = null;
             if (Lantern.Instance) Lantern.Instance.Heal(Lantern.Instance.maxHP * 0.15f);
             if (wave > bestWave)
             {
@@ -264,7 +286,13 @@ namespace LastLantern
         {
             kills++;
             SoulOrb.Spawn(e.transform.position, e.def.xp, e.def.soulColor);
-            if (Lantern.Instance) Lantern.Instance.AddFlareCharge(e.def.elite ? 0.12f : 0.035f);
+            if (Lantern.Instance) Lantern.Instance.AddFlareCharge(e.def.boss ? 0.5f : (e.def.elite ? 0.12f : 0.035f));
+            if (e == boss)
+            {
+                boss = null;
+                CameraRig.Shake(0.6f);
+                GameUI.ShowBanner("ПОВЕЛИТЕЛЬ ВАМПИРОВ ПОВЕРЖЕН", 3f, new Color(1f, 0.85f, 0.5f));
+            }
 
             if (stats.emberBurst > 0)
             {
@@ -332,6 +360,12 @@ namespace LastLantern
             if (pendingLevelUps > 0) OpenLevelUp();
         }
 
+        void Resume()
+        {
+            State = resumeState;
+            Time.timeScale = 1f;
+        }
+
         public void OnPlayerDied()
         {
             GameOver("ВЫ ПАЛИ", "Смотритель погиб, и тьма поглотила кладбище.");
@@ -356,6 +390,7 @@ namespace LastLantern
                 PlayerPrefs.Save();
             }
             Time.timeScale = 0.4f;
+            CameraRig.Shake(0.5f);
         }
 
         public void Restart()

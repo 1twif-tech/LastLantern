@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace LastLantern
 {
-    public enum EnemyKind { Zombie, Skeleton, Ghost, Brute }
+    public enum EnemyKind { Zombie, Skeleton, Ghost, Brute, VampireLord }
 
     public class EnemyDef
     {
@@ -12,7 +12,7 @@ namespace LastLantern
         public string model;
         public float height, hp, speed, damage, attackCooldown, radius, mass;
         public int xp, cost;
-        public bool targetsPlayer, ghost, elite;
+        public bool targetsPlayer, ghost, elite, boss;
         public Color tint = Color.white;
         public Color soulColor = new Color(0.5f, 1f, 0.8f);
 
@@ -41,6 +41,13 @@ namespace LastLantern
                         damage = 28f, attackCooldown = 1.6f, radius = 0.65f, mass = 8f, xp = 12, cost = 6, elite = true,
                         tint = new Color(1f, 0.62f, 0.55f), soulColor = new Color(1f, 0.5f, 0.4f)
                     };
+                case EnemyKind.VampireLord:
+                    return new EnemyDef
+                    {
+                        kind = kind, displayName = "Повелитель вампиров", model = "character-vampire", height = 2.7f, hp = 900f, speed = 3.4f,
+                        damage = 22f, attackCooldown = 1.1f, radius = 0.6f, mass = 25f, xp = 60, cost = 0, targetsPlayer = true,
+                        boss = true, elite = true, soulColor = new Color(1f, 0.25f, 0.35f)
+                    };
                 default:
                     return new EnemyDef
                     {
@@ -68,6 +75,7 @@ namespace LastLantern
 
         State state;
         float stateTimer, attackTimer, pendingHit = -1f, flash, speedMultiplier = 1f, revealedUntil;
+        float summonTimer = 6f, blinkTimer = 4f;
         bool attackingPlayer;
         Vector3 moveDir, knock;
         Rigidbody rb;
@@ -129,6 +137,18 @@ namespace LastLantern
             else
             {
                 state = State.Moving;
+            }
+
+            if (d.boss)
+            {
+                FX.Ring(transform.position, 4f, new Color(1f, 0.2f, 0.3f) * 2f, 1f);
+                var l = new GameObject("BossAura").AddComponent<Light>();
+                l.transform.SetParent(transform, false);
+                l.transform.localPosition = new Vector3(0f, 2f, 0f);
+                l.type = LightType.Point;
+                l.color = new Color(1f, 0.15f, 0.25f);
+                l.range = 5f;
+                l.intensity = 3f;
             }
 
             All.Add(this);
@@ -262,6 +282,8 @@ namespace LastLantern
                 float spd = def.speed * speedMultiplier;
                 anim.Loop(spd > 3.5f ? "sprint" : "walk", spd / (spd > 3.5f ? 5f : 2.2f));
             }
+
+            if (def.boss) BossAbilities(dt, isPlayer, dist);
         }
 
         void ApplyHit(bool isPlayer)
@@ -270,6 +292,37 @@ namespace LastLantern
                 PlayerController.Instance.TakeDamage(def.damage, transform.position);
             else if (!attackingPlayer && Lantern.Instance)
                 Lantern.Instance.TakeDamage(def.damage);
+        }
+
+        void BossAbilities(float dt, bool chasingPlayer, float dist)
+        {
+            summonTimer -= dt;
+            blinkTimer -= dt;
+            var gm = GameManager.Instance;
+            if (summonTimer <= 0f && gm)
+            {
+                summonTimer = 7f;
+                anim.OneShot("emote-yes");
+                for (int i = 0; i < 3; i++)
+                {
+                    var p = transform.position + Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward * 2.5f;
+                    if (p.magnitude > Arena.Radius - 1.5f) p = p.normalized * (Arena.Radius - 1.5f);
+                    gm.SpawnEnemy(EnemyKind.Skeleton, p, true);
+                }
+            }
+            if (chasingPlayer && blinkTimer <= 0f && dist > 7f && PlayerController.Instance)
+            {
+                blinkTimer = 5f;
+                FX.Death(transform.position, def.soulColor);
+                var pp = PlayerController.Instance.transform.position;
+                var offset = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward * 3.5f;
+                var np = pp + offset;
+                if (np.magnitude > Arena.Radius - 1.5f) np = np.normalized * (Arena.Radius - 1.5f);
+                rb.position = new Vector3(np.x, 0f, np.z);
+                transform.position = rb.position;
+                FX.Death(transform.position, def.soulColor);
+                FX.Ring(transform.position, 2.5f, new Color(1f, 0.2f, 0.3f) * 2f, 0.5f);
+            }
         }
 
         Vector3 Steer(Vector3 dir)
@@ -312,7 +365,7 @@ namespace LastLantern
             if (!CanBeHit) return;
             hp -= amount;
             flash = 1f;
-            float resist = def.elite ? 0.3f : 1f;
+            float resist = def.boss ? 0.1f : (def.elite ? 0.3f : 1f);
             knock += knockback * resist;
             if (hp <= 0f) Die();
         }

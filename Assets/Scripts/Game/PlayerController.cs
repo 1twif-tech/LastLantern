@@ -11,6 +11,7 @@ namespace LastLantern
 
         public float hp;
         public bool Dead { get; private set; }
+        public bool AutoFire { get; private set; }
         public Vector3 AimPoint { get; private set; }
         public float DashReady01 => 1f - Mathf.Clamp01(dashCooldownTimer / Stats.dashCooldown);
 
@@ -107,6 +108,12 @@ namespace LastLantern
             var m = GameInput.Move;
             moveInput = new Vector3(m.x, 0f, m.y);
 
+            if (GameInput.AutoFireToggle)
+            {
+                AutoFire = !AutoFire;
+                GameUI.ShowBanner(AutoFire ? "Автострельба: ВКЛ" : "Автострельба: ВЫКЛ", 1f, Color.white);
+            }
+
             dashCooldownTimer -= dt;
             dashTimer -= dt;
             if (GameInput.DashPressed && dashCooldownTimer <= 0f)
@@ -119,7 +126,7 @@ namespace LastLantern
             if (dashTimer > 0f) FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 1);
 
             fireTimer -= dt;
-            if (GameInput.FireHeld && fireTimer <= 0f)
+            if ((GameInput.FireHeld || AutoFire) && fireTimer <= 0f)
             {
                 Shoot();
                 float rate = Stats.fireRate * (Stats.sanctuary && InLight ? 1.15f : 1f);
@@ -139,6 +146,13 @@ namespace LastLantern
 
         void UpdateAim()
         {
+            var stick = GameInput.AimStick;
+            if (stick.sqrMagnitude > 0.1f)
+            {
+                aimDir = new Vector3(stick.x, 0f, stick.y).normalized;
+                AimPoint = transform.position + aimDir * 6f;
+                return;
+            }
             var cam = CameraRig.Instance ? CameraRig.Instance.Cam : Camera.main;
             if (!cam) return;
             var ray = cam.ScreenPointToRay(GameInput.PointerScreen);
@@ -205,6 +219,8 @@ namespace LastLantern
             away.y = 0f;
             knock = away.normalized * 7f;
             FX.Hit(transform.position + Vector3.up, new Color(1f, 0.3f, 0.25f));
+            CameraRig.Shake(0.3f);
+            PostFX.HurtPulse();
             GameUI.Popup(transform.position + Vector3.up * 2f, "-" + Mathf.RoundToInt(amount), new Color(1f, 0.35f, 0.3f), 1.1f);
             if (hp <= 0f)
             {

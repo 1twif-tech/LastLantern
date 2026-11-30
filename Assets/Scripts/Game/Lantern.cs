@@ -150,6 +150,7 @@ namespace LastLantern
             lastHitTime = Time.time;
             flash = 1f;
             FX.Hit(transform.position + Vector3.up * 1.5f, new Color(1f, 0.6f, 0.3f));
+            CameraRig.Shake(0.12f);
             if (hp <= 0f)
             {
                 hp = 0f;
@@ -173,6 +174,7 @@ namespace LastLantern
             float radius = CurrentRadius * 1.15f + 1f;
             FX.Ring(transform.position, radius, new Color(1f, 0.8f, 0.45f, 1f) * 2.5f, 0.7f);
             FX.Embers(transform.position + Vector3.up * 1.5f, 40);
+            CameraRig.Shake(0.55f);
 
             var enemies = Enemy.All.ToArray();
             foreach (var e in enemies)
