@@ -18,26 +18,42 @@ namespace LastLantern
                     if (k.dKey.isPressed || k.rightArrowKey.isPressed) v.x += 1f;
                     if (k.aKey.isPressed || k.leftArrowKey.isPressed) v.x -= 1f;
                 }
+                var g = Gamepad.current;
+                if (g != null) v += g.leftStick.ReadValue();
                 return Vector2.ClampMagnitude(v, 1f);
             }
         }
 
+        public static Vector2 AimStick => Gamepad.current != null ? Gamepad.current.rightStick.ReadValue() : Vector2.zero;
+
         public static Vector2 PointerScreen =>
             Mouse.current != null ? Mouse.current.position.ReadValue() : new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
 
-        public static bool FireHeld => Mouse.current != null && Mouse.current.leftButton.isPressed;
+        public static bool FireHeld =>
+            (Mouse.current != null && Mouse.current.leftButton.isPressed) ||
+            (Gamepad.current != null && Gamepad.current.rightTrigger.isPressed);
 
         public static bool DashPressed =>
             Pressed(Key.Space) || Pressed(Key.LeftShift) ||
-            (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame);
+            (Mouse.current != null && Mouse.current.rightButton.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
 
-        public static bool FlarePressed => Pressed(Key.Q) || Pressed(Key.E);
+        public static bool FlarePressed =>
+            Pressed(Key.Q) || Pressed(Key.E) ||
+            (Gamepad.current != null && Gamepad.current.buttonNorth.wasPressedThisFrame);
+
+        public static bool AutoFireToggle => Pressed(Key.F);
+
+        public static bool PausePressed =>
+            Pressed(Key.Escape) || Pressed(Key.P) ||
+            (Gamepad.current != null && Gamepad.current.startButton.wasPressedThisFrame);
 
         public static bool RestartPressed => Pressed(Key.R);
 
         public static bool ConfirmPressed =>
             Pressed(Key.Space) || Pressed(Key.Enter) ||
-            (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame);
+            (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) ||
+            (Gamepad.current != null && Gamepad.current.buttonSouth.wasPressedThisFrame);
 
         public static int ChoicePressed
         {
