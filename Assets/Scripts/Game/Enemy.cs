@@ -66,7 +66,7 @@ namespace LastLantern
 
         const float RiseTime = 1f;
 
-        public EnemyDef def;
+        [System.NonSerialized] public EnemyDef def;
         public float hp, maxHp;
 
         public bool Alive => state != State.Dying;
@@ -291,7 +291,7 @@ namespace LastLantern
             if (attackingPlayer && isPlayer && PlayerController.Instance)
                 PlayerController.Instance.TakeDamage(def.damage, transform.position);
             else if (!attackingPlayer && Lantern.Instance)
-                Lantern.Instance.TakeDamage(def.damage);
+                Lantern.Instance.TakeDamage(def.damage * 0.6f);
         }
 
         void BossAbilities(float dt, bool chasingPlayer, float dist)

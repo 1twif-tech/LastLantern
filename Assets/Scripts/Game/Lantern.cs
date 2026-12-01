@@ -10,7 +10,7 @@ namespace LastLantern
         public const float BodyRadius = 0.9f;
         static readonly Color LightColor = new Color(1f, 0.72f, 0.38f);
 
-        public float maxHP = 150f;
+        public float maxHP = 400f;
         public float hp;
         public float baseRadius = 9.5f;
         public float radiusMultiplier = 1f;
@@ -105,7 +105,7 @@ namespace LastLantern
             tint.SetFlash(new Color(1f, 0.3f, 0.2f), flash * 0.8f);
 
             float flicker = Mathf.PerlinNoise(Time.time * 3.1f, 0.37f) * 0.35f + Mathf.PerlinNoise(Time.time * 11f, 1.7f) * 0.15f;
-            glow.intensity = Destroyed ? 0f : (6f + flicker * 3f + flareLightBoost * 30f) * Mathf.Lerp(0.6f, 1f, hp / maxHP);
+            glow.intensity = Destroyed ? 0f : (28f + flicker * 10f + flareLightBoost * 120f) * Mathf.Lerp(0.6f, 1f, hp / maxHP);
             glow.range = CurrentRadius * 1.45f + 1f;
 
             UpdateRing();

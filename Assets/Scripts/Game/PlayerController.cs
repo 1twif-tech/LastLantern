@@ -77,8 +77,8 @@ namespace LastLantern
             personalLight = lightGo.AddComponent<Light>();
             personalLight.type = LightType.Point;
             personalLight.color = new Color(0.6f, 0.75f, 1f);
-            personalLight.range = 4f;
-            personalLight.intensity = 1.5f;
+            personalLight.range = 6f;
+            personalLight.intensity = 4f;
 
             gameObject.AddComponent<OrbitFlames>();
         }

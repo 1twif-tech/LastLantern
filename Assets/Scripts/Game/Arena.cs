@@ -219,7 +219,9 @@ namespace LastLantern
                 var dir = Dir(ang);
                 for (float r = 3.6f; r < Radius + 6f; r += width * 1.05f)
                 {
-                    ModelLibrary.Spawn("road", dir * r, ang, width, root, Fit.Width);
+                    var tile = ModelLibrary.Spawn("road", dir * r, ang, width, root, Fit.Width);
+                    var sc = tile.transform.localScale;
+                    tile.transform.localScale = new Vector3(sc.x, 0.15f, sc.z);
                 }
             }
         }

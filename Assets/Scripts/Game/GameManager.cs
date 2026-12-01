@@ -18,9 +18,9 @@ namespace LastLantern
         public bool IsPlaying => State == GameState.WaveBreak || State == GameState.WaveActive;
 
         public readonly PlayerStats stats = new PlayerStats();
-        public Arena arena;
-        public List<Upgrade> upgrades;
-        public Upgrade[] offer = new Upgrade[0];
+        [System.NonSerialized] public Arena arena;
+        [System.NonSerialized] public List<Upgrade> upgrades;
+        [System.NonSerialized] public Upgrade[] offer = new Upgrade[0];
 
         public int wave, kills, level = 1, xp, xpToNext, bestWave;
         public float breakTimer;
@@ -65,7 +65,7 @@ namespace LastLantern
         {
             RenderSettings.skybox = null;
             RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.08f, 0.09f, 0.16f);
+            RenderSettings.ambientLight = new Color(0.2f, 0.22f, 0.36f);
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
             RenderSettings.fogDensity = 0.022f;
@@ -74,7 +74,7 @@ namespace LastLantern
             var moon = new GameObject("Moonlight").AddComponent<Light>();
             moon.type = LightType.Directional;
             moon.color = new Color(0.55f, 0.65f, 1f);
-            moon.intensity = 0.35f;
+            moon.intensity = 0.8f;
             moon.shadows = LightShadows.Soft;
             moon.shadowStrength = 0.75f;
             moon.transform.rotation = Quaternion.Euler(55f, -35f, 0f);
@@ -140,7 +140,7 @@ namespace LastLantern
             {
                 int burst = Mathf.Min(spawnQueue.Count, 1 + wave / 4);
                 for (int i = 0; i < burst; i++) SpawnFromQueue(spawnQueue.Dequeue());
-                spawnTimer = Mathf.Max(0.2f, 1.2f - wave * 0.1f) * Random.Range(0.6f, 1.4f);
+                spawnTimer = Mathf.Max(0.3f, 2f - wave * 0.12f) * Random.Range(0.6f, 1.4f);
             }
 
             if (spawnQueue.Count == 0 && Enemy.All.Count == 0) EndWave();
@@ -168,7 +168,7 @@ namespace LastLantern
         void BuildWave(int w)
         {
             spawnQueue.Clear();
-            int budget = 6 + w * 5 + w * w / 3;
+            int budget = 4 + w * 4 + w * w / 4;
             bool bossWave = w % 5 == 0;
             if (bossWave) budget = budget * 2 / 3;
 
