@@ -24,7 +24,7 @@ namespace LastLantern
         Vector3 moveInput;
         Vector3 dashDir;
         Vector3 knock;
-        float fireTimer, dashTimer, dashCooldownTimer, invulnTimer, lastFireTime = -10f, flash;
+        float fireTimer, dashTimer, dashCooldownTimer, invulnTimer, lastFireTime = -10f, flash, stepTimer;
 
         PlayerStats Stats => GameManager.Instance.stats;
         bool InLight => Lantern.Instance && Lantern.Instance.IsLit(transform.position);
@@ -112,6 +112,7 @@ namespace LastLantern
             {
                 AutoFire = !AutoFire;
                 GameUI.ShowBanner(AutoFire ? "Автострельба: ВКЛ" : "Автострельба: ВЫКЛ", 1f, Color.white);
+                Sfx.Play("switch", 0.5f);
             }
 
             dashCooldownTimer -= dt;
@@ -122,6 +123,14 @@ namespace LastLantern
                 dashTimer = 0.18f;
                 dashCooldownTimer = Stats.dashCooldown;
                 FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 8);
+                Sfx.Play("cloth", 0.9f, 1.2f);
+            }
+
+            stepTimer -= dt;
+            if (dashTimer <= 0f && moveInput.sqrMagnitude > 0.01f && stepTimer <= 0f)
+            {
+                stepTimer = 1.3f / Stats.moveSpeed;
+                Sfx.Play("footstep_grass", 0.3f);
             }
             if (dashTimer > 0f) FX.Magic(transform.position + Vector3.up * 0.8f, BoltColor, 1);
 
@@ -181,6 +190,7 @@ namespace LastLantern
                 Projectile.Spawn(origin, dir, s.damage, s.projectileSpeed, s.pierce, s.projectileSize, BoltColor);
             }
             FX.Magic(origin, BoltColor, 2);
+            Sfx.Play("laserSmall", 0.22f, 1.1f, 0.05f);
         }
 
         void FixedUpdate()
@@ -219,6 +229,7 @@ namespace LastLantern
             away.y = 0f;
             knock = away.normalized * 7f;
             FX.Hit(transform.position + Vector3.up, new Color(1f, 0.3f, 0.25f));
+            Sfx.Play("impactSoft_heavy", 0.8f, 0.9f);
             CameraRig.Shake(0.3f);
             PostFX.HurtPulse();
             GameUI.Popup(transform.position + Vector3.up * 2f, "-" + Mathf.RoundToInt(amount), new Color(1f, 0.35f, 0.3f), 1.1f);

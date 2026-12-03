@@ -49,6 +49,7 @@ namespace LastLantern
                 {
                     gm.AddXP(value);
                     FX.Magic(target, new Color(0.5f, 1f, 0.8f), 2);
+                    Sfx.Play("glass", 0.18f, 1.3f, 0.04f);
                     Destroy(gameObject);
                 }
             }
@@ -105,6 +106,7 @@ namespace LastLantern
                 push.y = 0f;
                 gm.DealDamage(e, gm.stats.damage * 0.7f, push.normalized * 3f, false);
                 FX.Hit(pos, new Color(1f, 0.6f, 0.2f));
+                Sfx.Play("impactGeneric_light", 0.25f, 1.2f, 0.1f);
             }
         }
 

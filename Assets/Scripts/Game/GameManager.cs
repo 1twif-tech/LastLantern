@@ -130,6 +130,7 @@ namespace LastLantern
                 resumeState = State;
                 State = GameState.Paused;
                 Time.timeScale = 0f;
+                Sfx.Play("click", 0.5f, 0.85f);
                 return;
             }
 
@@ -164,6 +165,7 @@ namespace LastLantern
             State = GameState.WaveBreak;
             breakTimer = 3f;
             GameUI.ShowBanner("Защитите фонарь!", 2.5f, new Color(1f, 0.85f, 0.5f));
+            Sfx.Play("confirmation", 0.6f);
         }
 
         void StartWave()
@@ -175,6 +177,7 @@ namespace LastLantern
             bool bossWave = wave % 5 == 0;
             GameUI.ShowBanner(bossWave ? "ВОЛНА " + wave + "  -  ПОВЕЛИТЕЛЬ ВАМПИРОВ ПРОБУДИЛСЯ" : "ВОЛНА " + wave, 2.5f,
                 bossWave ? new Color(1f, 0.3f, 0.35f) : new Color(1f, 0.85f, 0.5f));
+            Sfx.Play("impactBell_heavy", 0.7f, bossWave ? 0.6f : 0.8f);
         }
 
         void BuildWave(int w)
@@ -272,6 +275,7 @@ namespace LastLantern
                 PlayerPrefs.Save();
             }
             GameUI.ShowBanner("ВОЛНА " + wave + " ОТБИТА", 2.5f, new Color(0.6f, 1f, 0.7f));
+            Sfx.Play("impactBell_heavy", 0.5f, 1.25f);
         }
 
         public void DealDamage(Enemy e, float amount, Vector3 knockback, bool canCrit)
@@ -304,6 +308,7 @@ namespace LastLantern
                 boss = null;
                 CameraRig.Shake(0.6f);
                 GameUI.ShowBanner("ПОВЕЛИТЕЛЬ ВАМПИРОВ ПОВЕРЖЕН", 3f, new Color(1f, 0.85f, 0.5f));
+                Sfx.Play("lowFrequency_explosion", 1f, 0.9f);
             }
 
             if (stats.emberBurst > 0)
@@ -312,6 +317,7 @@ namespace LastLantern
                 float dmg = stats.damage * 0.35f * stats.emberBurst;
                 FX.Embers(e.transform.position + Vector3.up * 0.6f, 14);
                 FX.Ring(e.transform.position, radius, new Color(1f, 0.5f, 0.15f) * 1.5f, 0.35f);
+                Sfx.PlayAt("explosionCrunch", e.transform.position, 0.35f, 1.1f, 0.08f);
                 foreach (var other in Enemy.All.ToArray())
                 {
                     if (!other || other == e) continue;
@@ -347,6 +353,7 @@ namespace LastLantern
             resumeState = State;
             State = GameState.LevelUp;
             Time.timeScale = 0f;
+            Sfx.Play("confirmation", 0.7f, 1.1f);
 
             int n = Mathf.Min(3, pool.Count);
             offer = new Upgrade[n];
@@ -366,6 +373,7 @@ namespace LastLantern
             u.apply(this);
             pendingLevelUps--;
             FX.Magic(PlayerController.Instance ? PlayerController.Instance.transform.position + Vector3.up : Vector3.zero, u.color, 20);
+            Sfx.Play("select", 0.7f);
 
             State = resumeState;
             Time.timeScale = 1f;
@@ -376,6 +384,7 @@ namespace LastLantern
         {
             State = resumeState;
             Time.timeScale = 1f;
+            Sfx.Play("click", 0.5f);
         }
 
         public void OnPlayerDied()
@@ -403,6 +412,8 @@ namespace LastLantern
             }
             Time.timeScale = 0.4f;
             CameraRig.Shake(0.5f);
+            Sfx.Play("impactBell_heavy", 0.9f, 0.5f);
+            Sfx.Play("lowFrequency_explosion", 0.7f, 0.6f);
         }
 
         public void Restart()

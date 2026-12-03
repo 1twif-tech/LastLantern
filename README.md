@@ -40,4 +40,5 @@
 
 ## Ассеты
 
-Модели (Graveyard Kit) и частицы (Particle Pack) от [Kenney](https://kenney.nl), CC0.
+Модели (Graveyard Kit), частицы (Particle Pack) и звуки (Impact Sounds, Sci-fi Sounds,
+RPG Audio, Interface Sounds) от [Kenney](https://kenney.nl), CC0.

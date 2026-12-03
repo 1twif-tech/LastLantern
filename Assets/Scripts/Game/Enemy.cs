@@ -132,6 +132,7 @@ namespace LastLantern
                 rb.isKinematic = true;
                 visual.localPosition = new Vector3(0f, -d.height, 0f);
                 FX.Dirt(transform.position);
+                Sfx.PlayAt("impactSoft_medium", transform.position, 0.6f, 0.7f);
                 anim.Loop("idle");
             }
             else
@@ -142,6 +143,7 @@ namespace LastLantern
             if (d.boss)
             {
                 FX.Ring(transform.position, 4f, new Color(1f, 0.2f, 0.3f) * 2f, 1f);
+                Sfx.Play("lowFrequency_explosion", 1f, 0.7f);
                 var l = new GameObject("BossAura").AddComponent<Light>();
                 l.transform.SetParent(transform, false);
                 l.transform.localPosition = new Vector3(0f, 2f, 0f);
@@ -303,6 +305,7 @@ namespace LastLantern
             {
                 summonTimer = 7f;
                 anim.OneShot("emote-yes");
+                Sfx.PlayAt("forceField", transform.position, 0.7f, 0.6f);
                 for (int i = 0; i < 3; i++)
                 {
                     var p = transform.position + Quaternion.Euler(0f, i * 120f + Random.Range(-20f, 20f), 0f) * Vector3.forward * 2.5f;
@@ -322,6 +325,7 @@ namespace LastLantern
                 transform.position = rb.position;
                 FX.Death(transform.position, def.soulColor);
                 FX.Ring(transform.position, 2.5f, new Color(1f, 0.2f, 0.3f) * 2f, 0.5f);
+                Sfx.Play("forceField", 0.8f, 1.3f);
             }
         }
 
@@ -368,6 +372,7 @@ namespace LastLantern
             float resist = def.boss ? 0.1f : (def.elite ? 0.3f : 1f);
             knock += knockback * resist;
             if (hp <= 0f) Die();
+            else Sfx.PlayAt("impactPunch_medium", transform.position, 0.35f, def.elite ? 0.75f : 1f, 0.04f);
         }
 
         void Die()
@@ -381,6 +386,8 @@ namespace LastLantern
             tint.SetVisible(true);
             anim.OneShot("die", 1f, true);
             FX.Death(transform.position, def.soulColor);
+            Sfx.PlayAt(def.ghost ? "forceField" : "impactPlank_medium", transform.position, def.ghost ? 0.35f : 0.55f,
+                def.elite || def.boss ? 0.7f : 1f, 0.05f);
             if (GameManager.Instance) GameManager.Instance.OnEnemyKilled(this);
         }
     }

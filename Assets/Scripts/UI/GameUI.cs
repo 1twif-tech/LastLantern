@@ -246,7 +246,7 @@ namespace LastLantern
             Label(new Rect(0, by + 360 * s, Screen.width, 40 * s), "Щёлкните или нажмите ПРОБЕЛ, чтобы начать", 30, new Color(1f, 1f, 1f, a), TextAnchor.UpperCenter);
             if (gm.bestWave > 0)
                 Label(new Rect(0, by + 410 * s, Screen.width, 30 * s), "Рекорд: волна " + gm.bestWave, 20, Gold, TextAnchor.UpperCenter);
-            Label(new Rect(0, Screen.height - 40 * s, Screen.width - 20 * s, 30 * s), "3D-модели и частицы: Kenney.nl (CC0)", 16,
+            Label(new Rect(0, Screen.height - 40 * s, Screen.width - 20 * s, 30 * s), "3D-модели, частицы и звуки: Kenney.nl (CC0)", 16,
                 new Color(1f, 1f, 1f, 0.5f), TextAnchor.UpperRight);
             Label(new Rect(20 * s, Screen.height - 40 * s, 300 * s, 30 * s), "Esc - выход", 16,
                 new Color(1f, 1f, 1f, 0.5f), TextAnchor.UpperLeft);
