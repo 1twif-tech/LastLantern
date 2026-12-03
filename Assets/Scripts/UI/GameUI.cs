@@ -248,6 +248,8 @@ namespace LastLantern
                 Label(new Rect(0, by + 410 * s, Screen.width, 30 * s), "Рекорд: волна " + gm.bestWave, 20, Gold, TextAnchor.UpperCenter);
             Label(new Rect(0, Screen.height - 40 * s, Screen.width - 20 * s, 30 * s), "3D-модели и частицы: Kenney.nl (CC0)", 16,
                 new Color(1f, 1f, 1f, 0.5f), TextAnchor.UpperRight);
+            Label(new Rect(20 * s, Screen.height - 40 * s, 300 * s, 30 * s), "Esc - выход", 16,
+                new Color(1f, 1f, 1f, 0.5f), TextAnchor.UpperLeft);
         }
 
         void DrawLevelUp(GameManager gm)
@@ -287,7 +289,7 @@ namespace LastLantern
         {
             Rect(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0.03f, 0.6f));
             Label(new Rect(0, Screen.height * 0.38f, Screen.width, 80 * s), "ПАУЗА", 70, Gold, TextAnchor.UpperCenter);
-            Label(new Rect(0, Screen.height * 0.38f + 90 * s, Screen.width, 40 * s), "Esc - продолжить      R - начать заново", 26, Color.white, TextAnchor.UpperCenter);
+            Label(new Rect(0, Screen.height * 0.38f + 90 * s, Screen.width, 40 * s), "Esc - продолжить      R - начать заново      Q - выйти", 26, Color.white, TextAnchor.UpperCenter);
         }
 
         void DrawGameOver(GameManager gm)
@@ -301,6 +303,7 @@ namespace LastLantern
             Label(new Rect(0, y + 204 * s, Screen.width, 40 * s), "Рекорд: волна " + gm.bestWave, 24, Gold, TextAnchor.UpperCenter);
             float a = 0.6f + Mathf.Sin(Time.unscaledTime * 4f) * 0.4f;
             Label(new Rect(0, y + 270 * s, Screen.width, 40 * s), "Нажмите R, чтобы снова зажечь фонарь", 30, new Color(1f, 1f, 1f, a), TextAnchor.UpperCenter);
+            Label(new Rect(0, y + 320 * s, Screen.width, 30 * s), "Q - выйти из игры", 20, new Color(1f, 1f, 1f, 0.6f), TextAnchor.UpperCenter);
         }
 
         // ---------- helpers ----------

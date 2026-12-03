@@ -88,6 +88,7 @@ namespace LastLantern
             {
                 case GameState.Title:
                     if (GameInput.ConfirmPressed) StartGame();
+                    else if (GameInput.EscPressed || GameInput.QuitPressed) QuitGame();
                     break;
 
                 case GameState.WaveBreak:
@@ -103,12 +104,23 @@ namespace LastLantern
                 case GameState.Paused:
                     if (GameInput.PausePressed) Resume();
                     else if (GameInput.RestartPressed) Restart();
+                    else if (GameInput.QuitPressed) QuitGame();
                     break;
 
                 case GameState.GameOver:
                     if (GameInput.RestartPressed) Restart();
+                    else if (GameInput.QuitPressed) QuitGame();
                     break;
             }
+        }
+
+        void QuitGame()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
         }
 
         void UpdatePlaying()

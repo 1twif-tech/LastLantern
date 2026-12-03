@@ -50,6 +50,12 @@ namespace LastLantern
 
         public static bool RestartPressed => Pressed(Key.R);
 
+        public static bool EscPressed => Pressed(Key.Escape);
+
+        public static bool QuitPressed =>
+            Pressed(Key.Q) ||
+            (Gamepad.current != null && Gamepad.current.selectButton.wasPressedThisFrame);
+
         public static bool ConfirmPressed =>
             Pressed(Key.Space) || Pressed(Key.Enter) ||
             (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) ||
